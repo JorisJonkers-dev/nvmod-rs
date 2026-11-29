@@ -687,6 +687,26 @@ fn infer(kind: GroupKind, types: &[Option<PluginType>]) -> Option<(Vec<usize>, &
     }
 }
 
+/// Whether a person has anything to choose in a group: more than one selection passes [`check_answer`]. A type that
+/// is not known counts as usable.
+fn has_choice(kind: GroupKind, types: &[Option<PluginType>]) -> bool {
+    let usable = types
+        .iter()
+        .filter(|t| **t != Some(PluginType::NotUsable))
+        .count();
+    let required = types
+        .iter()
+        .filter(|t| **t == Some(PluginType::Required))
+        .count();
+    match kind {
+        GroupKind::SelectAll => false,
+        GroupKind::SelectExactlyOne => required == 0 && usable > 1,
+        GroupKind::SelectAtMostOne => required == 0 && usable > 0,
+        GroupKind::SelectAtLeastOne => usable > required.max(1),
+        GroupKind::SelectAny => usable > required,
+    }
+}
+
 fn bounds(kind: GroupKind, options: usize) -> (usize, usize) {
     match kind {
         GroupKind::SelectAll => (options, options),
@@ -747,7 +767,26 @@ impl Module {
         answers: &Answers,
         previous: &Answers,
     ) -> Result<Next, String> {
-        let mut walked = self.walk(env, answers, Some(previous))?;
+        self.next_with(env, answers, previous, false)
+    }
+
+    /// [`Module::next`]; with `every_choice` a group that has a real choice is asked until it is answered, also when
+    /// the author's types would settle it without asking.
+    ///
+    /// # Errors
+    /// As for [`Module::next`].
+    pub fn next_with(
+        &self,
+        env: &dyn Env,
+        answers: &Answers,
+        previous: &Answers,
+        every_choice: bool,
+    ) -> Result<Next, String> {
+        let stream = Stream {
+            previous,
+            every_choice,
+        };
+        let mut walked = self.walk(env, answers, Some(&stream))?;
         if let Some(step) = walked.step.take() {
             return Ok(Next::Step(step));
         }
@@ -775,14 +814,14 @@ impl Module {
         }
     }
 
-    /// Go through the steps in order. With `stream` (`Some(previous)`) stop after the first step that has an open
-    /// group and describe it; without, collect every open group as a [`Question`].
+    /// Go through the steps in order. With `stream` stop after the first step that has an open group and
+    /// describe it; without, collect every open group as a [`Question`].
     #[allow(clippy::too_many_lines)]
     fn walk(
         &self,
         env: &dyn Env,
         answers: &Answers,
-        stream: Option<&Answers>,
+        stream: Option<&Stream<'_>>,
     ) -> Result<Walked, String> {
         let ids = self.ids();
         let known: HashSet<&String> = ids.iter().flatten().collect();
@@ -823,14 +862,19 @@ impl Module {
                     infer(group.kind, &types).map(|(p, why)| (p, Some(why)))
                 };
                 let (min, max) = bounds(group.kind, group.plugins.len());
-                if let Some(previous) = stream {
+                if let Some(stream) = stream {
+                    // The inference still sets the flags below, for the later groups of this step; the group itself
+                    // stays open, so the step is shown and its answer decides.
+                    let asked =
+                        stream.every_choice && given.is_none() && has_choice(group.kind, &types);
+                    open |= asked;
                     group_events.push(group_event(
                         group,
                         &id,
                         &types,
-                        picked.as_ref(),
+                        picked.as_ref().filter(|_| !asked),
                         given.is_some(),
-                        previous.get(&id),
+                        stream.previous.get(&id),
                     ));
                 }
                 let Some((picks, why)) = picked else {
@@ -924,6 +968,14 @@ impl Module {
         }
         Ok(walked)
     }
+}
+
+/// How [`Module::walk`] asks step by step.
+struct Stream<'a> {
+    /// Answers to show ticked in the groups that are not answered yet.
+    previous: &'a Answers,
+    /// Whether every group with a real choice is asked, not only the ambiguous ones.
+    every_choice: bool,
 }
 
 /// The result of going through the steps.
@@ -1407,6 +1459,148 @@ mod tests {
         assert_eq!((second.step.as_str(), second.index), ("Extras", 1));
         assert_eq!(second.groups[0].options[0].kind, Some(PluginType::Optional));
         assert!(second.groups[0].options[0].dynamic && !second.groups[0].options[1].dynamic);
+    }
+
+    /// The next step with every real choice asked; `None` when the plan is reached.
+    fn asked(xml: &str, answers: &Answers, previous: &Answers) -> Option<StepEvent> {
+        match Module::parse(xml)
+            .unwrap()
+            .next_with(&none(), answers, previous, true)
+            .unwrap()
+        {
+            Next::Step(step) => Some(step),
+            Next::Done(_) => None,
+        }
+    }
+
+    fn ticked(group: &GroupEvent) -> Vec<&str> {
+        let on = group.options.iter().filter(|o| o.selected);
+        on.map(|o| o.name.as_str()).collect()
+    }
+
+    #[test]
+    fn every_choice_asks_a_group_whose_recommended_option_would_settle_it() {
+        covers(&[ids::mods::fomod::EVERY_CHOICE]);
+        // The shape of most installers: one page, one choice, the usual build Recommended and the other Optional.
+        let dynamic = |name: &str, default: &str, active: &str| {
+            format!(
+                r#"<plugin name="{name}"><description/><typeDescriptor><dependencyType><defaultType name="{default}"/><patterns><pattern><dependencies><fileDependency file="Other.esm" state="Active"/></dependencies><type name="{active}"/></pattern></patterns></dependencyType></typeDescriptor></plugin>"#
+            )
+        };
+        let xml = group(
+            "SelectExactlyOne",
+            &(dynamic("Usual", "Recommended", "Optional")
+                + &dynamic("Other", "Optional", "Recommended")),
+        );
+        let module = Module::parse(&xml).unwrap();
+        let no = Answers::new();
+        // Without the option nothing is asked, as before.
+        assert!(matches!(
+            module.next(&none(), &no, &no).unwrap(),
+            Next::Done(_)
+        ));
+        let step = asked(&xml, &no, &no).expect("the page is shown");
+        let g = &step.groups[0];
+        assert!(!g.answered && g.decided.is_none(), "{g:?}");
+        assert_eq!(ticked(g), ["Usual"]);
+        // An earlier answer is ticked instead, and the Recommended option can be replaced.
+        let other = ans(&[(g.id.as_str(), &["Other"])]);
+        assert_eq!(
+            ticked(&asked(&xml, &no, &other).unwrap().groups[0]),
+            ["Other"]
+        );
+        match module.next_with(&none(), &other, &no, true).unwrap() {
+            Next::Done(done) => {
+                assert_eq!(done.answers, other);
+                assert!(done.inferred.is_empty(), "{:?}", done.inferred);
+            }
+            Next::Step(step) => panic!("answered, but asked again: {step:?}"),
+        }
+    }
+
+    #[test]
+    fn every_choice_asks_exactly_the_groups_with_more_than_one_valid_answer() {
+        use PluginType::{CouldBeUsable, NotUsable, Optional, Recommended, Required};
+        let all = [Required, Recommended, Optional, CouldBeUsable, NotUsable];
+        let kinds = [
+            ("SelectAll", GroupKind::SelectAll),
+            ("SelectExactlyOne", GroupKind::SelectExactlyOne),
+            ("SelectAtMostOne", GroupKind::SelectAtMostOne),
+            ("SelectAtLeastOne", GroupKind::SelectAtLeastOne),
+            ("SelectAny", GroupKind::SelectAny),
+        ];
+        // Every mix of three types: the rule must agree with what `check_answer` accepts.
+        for (kind, rule) in kinds {
+            let xml = group(
+                kind,
+                &["A", "B", "C"].map(|n| option(n, "Optional")).concat(),
+            );
+            let module = Module::parse(&xml).unwrap();
+            let g = &module.steps[0].groups[0];
+            for n in 0..125 {
+                let types = [n / 25, n / 5 % 5, n % 5].map(|i| Some(all[i]));
+                let valid = (0..8_u8)
+                    .filter(|bits| {
+                        let given: Vec<String> = (0..3)
+                            .filter(|i| bits & (1 << i) != 0)
+                            .map(|i| g.plugins[i].name.clone())
+                            .collect();
+                        check_answer(g, &types, &given, "x").is_ok()
+                    })
+                    .count();
+                assert_eq!(
+                    has_choice(rule, &types),
+                    valid > 1,
+                    "{kind} {types:?}: {valid} valid answers"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn every_choice_follows_the_flags_of_the_answers_from_page_to_page_and_back() {
+        let page = |name: &str, visible: &str, plugins: &str| {
+            format!(
+                r#"<installStep name="{name}">{visible}<optionalFileGroups><group name="G" type="SelectExactlyOne"><plugins>{plugins}</plugins></group></optionalFileGroups></installStep>"#
+            )
+        };
+        let pick = |name: &str, kind: &str, flag: &str| {
+            format!(
+                r#"<plugin name="{name}"><description/><conditionFlags><flag name="f">{flag}</flag></conditionFlags><typeDescriptor><type name="{kind}"/></typeDescriptor></plugin>"#
+            )
+        };
+        let first = pick("Plain", "Recommended", "plain") + &pick("Extra", "Optional", "extra");
+        let extras = option("Small", "Recommended") + &option("Big", "Optional");
+        let last = option("One", "Recommended") + &option("Two", "Optional");
+        let xml = format!(
+            r#"<config><moduleName>M</moduleName><installSteps order="Explicit">{}{}{}</installSteps></config>"#,
+            page("First", "", &first),
+            page(
+                "Extras",
+                r#"<visible><flagDependency flag="f" value="extra"/></visible>"#,
+                &extras
+            ),
+            page("Last", "", &last),
+        );
+        let no = Answers::new();
+        assert_eq!(asked(&xml, &no, &no).unwrap().step, "First");
+        // The page that depends on the answer shows only for that answer.
+        let plain = ans(&[("First/G", &["Plain"])]);
+        assert_eq!(asked(&xml, &plain, &no).unwrap().step, "Last");
+        let extra = ans(&[("First/G", &["Extra"])]);
+        assert_eq!(asked(&xml, &extra, &no).unwrap().step, "Extras");
+        let two = ans(&[("First/G", &["Extra"]), ("Extras/G", &["Big"])]);
+        assert_eq!(asked(&xml, &two, &no).unwrap().step, "Last");
+        let all = ans(&[
+            ("First/G", &["Extra"]),
+            ("Extras/G", &["Big"]),
+            ("Last/G", &["Two"]),
+        ]);
+        assert!(asked(&xml, &all, &no).is_none(), "every page is answered");
+        // Back to the first page: its answer is taken out again and shown ticked.
+        let back = asked(&xml, &no, &all).unwrap();
+        assert_eq!(back.step, "First");
+        assert_eq!(ticked(&back.groups[0]), ["Extra"]);
     }
 
     #[test]

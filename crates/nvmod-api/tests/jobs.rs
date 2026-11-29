@@ -2177,6 +2177,7 @@ fn the_fomod_stream_gives_the_step_then_the_plan_and_the_events_follow_the_schem
         archive: Some(archive),
         answers: std::collections::BTreeMap::new(),
         previous: std::collections::BTreeMap::new(),
+        every_choice: false,
         reconfigure: None,
         max_extract_bytes: None,
         extract_limits: nvmod_api::install::LimitOverrides::default(),
@@ -2222,5 +2223,83 @@ fn the_fomod_stream_gives_the_step_then_the_plan_and_the_events_follow_the_schem
     assert!(
         !s.root().join("mods/Ask").exists(),
         "the stream writes nothing"
+    );
+}
+
+#[test]
+fn every_choice_offers_a_recommended_group_and_installs_what_was_picked() {
+    use nvmod_api::fomod::{FomodEvent, NextRequest};
+    covers(&[ids::mods::fomod::EVERY_CHOICE]);
+    let s = Scratch::new();
+    let work = TempDir::new("api-fomod-every-choice");
+    let archive = work.path().join("Ask.zip");
+    let files: [(&str, &[u8]); 2] = [("red.txt", b"red"), ("blue.txt", b"blue")];
+    // The first option is Recommended, so nothing is ambiguous.
+    let config = ASK.replacen("\"Optional\"", "\"Recommended\"", 1);
+    assert_ne!(config, ASK);
+    fomod_zip(&archive, &config, &files);
+    let mut request = NextRequest {
+        instance: s.root(),
+        profile: None,
+        archive: Some(archive.clone()),
+        answers: std::collections::BTreeMap::new(),
+        previous: std::collections::BTreeMap::new(),
+        every_choice: false,
+        reconfigure: None,
+        max_extract_bytes: None,
+        extract_limits: nvmod_api::install::LimitOverrides::default(),
+    };
+    let call = |r: &NextRequest| {
+        nvmod_api::fomod::next(r, &mut NoProgress, &CancelToken::new())
+            .expect("no error")
+            .done()
+            .expect("not cancelled")
+    };
+    assert!(
+        matches!(call(&request), FomodEvent::Plan(_)),
+        "unattended, the Recommended option is taken"
+    );
+    request.every_choice = true;
+    let FomodEvent::Step(step) = call(&request) else {
+        panic!("a person is asked");
+    };
+    let group = &step.groups[0];
+    assert!(group.decided.is_none() && !group.answered);
+    let ticked: Vec<&str> = group
+        .options
+        .iter()
+        .filter(|o| o.selected)
+        .map(|o| o.name.as_str())
+        .collect();
+    assert_eq!(ticked, ["Red"]);
+    request
+        .answers
+        .insert(group.id.clone(), vec!["Blue".to_owned()]);
+    let FomodEvent::Plan(plan) = call(&request) else {
+        panic!("the answer ends the stream");
+    };
+    assert_eq!(plan.answers["Options/Style"], ["Blue"]);
+    // The answers of the plan install what was picked, not the Recommended option.
+    let output = nvmod_api::install::install(
+        &InstallRequest {
+            instance: s.root(),
+            profile: None,
+            archive,
+            name: None,
+            dry_run: false,
+            answers: None,
+            fomod_answers: Some(plan.answers),
+            on_conflict: nvmod_api::install::OnConflict::Refuse,
+            placement: nvmod_api::install::Placement::Top,
+            max_extract_bytes: None,
+            extract_limits: nvmod_api::install::LimitOverrides::default(),
+        },
+        &mut NoProgress,
+        &CancelToken::new(),
+    );
+    installed(output.expect("installs").done().expect("not cancelled"));
+    assert_eq!(
+        fs::read(s.root().join("mods/Ask/style.txt")).unwrap(),
+        b"blue"
     );
 }

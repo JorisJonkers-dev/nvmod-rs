@@ -136,6 +136,20 @@ impl Session {
     /// An answer names a group or option that does not exist, breaks the group's rule or picks an option that
     /// cannot be used; or the FOMOD installs a file the archive does not hold.
     pub fn next(&self, answers: &Answers, previous: &Answers) -> Result<FomodEvent, String> {
+        self.next_with(answers, previous, false)
+    }
+
+    /// [`Session::next`]; with `every_choice` a group that has a real choice is asked until it is answered, also when
+    /// the author's types (one `Recommended` option and the like) would settle it without asking.
+    ///
+    /// # Errors
+    /// As for [`Session::next`].
+    pub fn next_with(
+        &self,
+        answers: &Answers,
+        previous: &Answers,
+        every_choice: bool,
+    ) -> Result<FomodEvent, String> {
         let Some(module) = &self.module else {
             return Ok(FomodEvent::Plan(PlanEvent {
                 files: final_paths(&plan_plain(&self.root)?),
@@ -143,7 +157,7 @@ impl Session {
                 answers: Answers::new(),
             }));
         };
-        match module.next(&self.env, answers, previous)? {
+        match module.next_with(&self.env, answers, previous, every_choice)? {
             Next::Step(step) => Ok(FomodEvent::Step(step)),
             Next::Done(selection) => Ok(FomodEvent::Plan(PlanEvent {
                 files: final_paths(&plan_fomod(&self.root, &selection.files)?),
