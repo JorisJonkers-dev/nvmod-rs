@@ -1,23 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="854" viewBox="0 0 800 854" role="img" aria-label="nvmod-rs: All areas: 292 features, 291 have a test, 291 tested on some OSes, 258 tested on all OSes; Library and command line: 21 features, 21 have a test, 21 tested on some OSes, 19 tested on all OSes; Doctor and verification: 41 features, 41 have a test, 41 tested on some OSes, 41 tested on all OSes; File readers: 23 features, 23 have a test, 23 tested on some OSes, 22 tested on all OSes; Instance and Profiles: 20 features, 20 have a test, 20 tested on some OSes, 20 tested on all OSes; Mods: 55 features, 55 have a test, 55 tested on some OSes, 55 tested on all OSes; Plugins and load order: 25 features, 25 have a test, 25 tested on some OSes, 25 tested on all OSes; Running programs: 24 features, 23 have a test, 23 tested on some OSes, 12 tested on all OSes; Backups, saves and import: 27 features, 27 have a test, 27 tested on some OSes, 23 tested on all OSes; Staging tree and conflicts: 30 features, 30 have a test, 30 tested on some OSes, 29 tested on all OSes; External tools and contracts: 26 features, 26 have a test, 26 tested on some OSes, 12 tested on all OSes">
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="854" viewBox="0 0 800 854" role="img" aria-label="nvmod-rs: All areas: 298 features, 297 have a test, 297 tested on some OSes, 264 tested on all OSes; Library and command line: 21 features, 21 have a test, 21 tested on some OSes, 19 tested on all OSes; Doctor and verification: 41 features, 41 have a test, 41 tested on some OSes, 41 tested on all OSes; File readers: 23 features, 23 have a test, 23 tested on some OSes, 22 tested on all OSes; Instance and Profiles: 20 features, 20 have a test, 20 tested on some OSes, 20 tested on all OSes; Mods: 61 features, 61 have a test, 61 tested on some OSes, 61 tested on all OSes; Plugins and load order: 25 features, 25 have a test, 25 tested on some OSes, 25 tested on all OSes; Running programs: 24 features, 23 have a test, 23 tested on some OSes, 12 tested on all OSes; Backups, saves and import: 27 features, 27 have a test, 27 tested on some OSes, 23 tested on all OSes; Staging tree and conflicts: 30 features, 30 have a test, 30 tested on some OSes, 29 tested on all OSes; External tools and contracts: 26 features, 26 have a test, 26 tested on some OSes, 12 tested on all OSes">
   <title>nvmod-rs · feature catalogue</title>
   <rect x="0" y="0" width="800" height="854" rx="10" fill="#14110b"/>
   <text x="20" y="30" font-family="Consolas, 'Courier New', monospace" font-size="15" fill="#f2c14e">NVMOD-RS · FEATURES</text>
   <text x="20" y="58" font-family="Consolas, 'Courier New', monospace" font-size="13" fill="#d9c9a3">All areas</text>
-  <text x="780" y="58" text-anchor="end" font-family="Consolas, 'Courier New', monospace" font-size="13" fill="#f2c14e">292 features · 88.4% tested on all OSes</text>
+  <text x="780" y="58" text-anchor="end" font-family="Consolas, 'Courier New', monospace" font-size="13" fill="#f2c14e">298 features · 88.6% tested on all OSes</text>
   <clipPath id="c0"><rect x="20" y="66" width="760" height="12" rx="4"/></clipPath>
   <rect x="20" y="66" width="760" height="12" rx="4" fill="#2b2418"/>
-  <rect x="20" y="66" width="672" height="12" fill="#f2c14e" clip-path="url(#c0)"/>
-  <rect x="692" y="66" width="85" height="12" fill="#d9862b" clip-path="url(#c0)"/>
+  <rect x="20" y="66" width="673" height="12" fill="#f2c14e" clip-path="url(#c0)"/>
+  <rect x="693" y="66" width="84" height="12" fill="#d9862b" clip-path="url(#c0)"/>
   <rect x="777" y="66" width="3" height="12" fill="#6a5632" clip-path="url(#c0)"/>
   <rect x="20" y="66" width="760" height="12" rx="4" fill="none" stroke="#5c4a26" stroke-width="1"/>
   <rect x="20" y="85" width="10" height="10" fill="#f2c14e" stroke="#5c4a26" stroke-width="1"/>
-  <text x="36" y="94" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#d9c9a3">258 tested on all OSes</text>
+  <text x="36" y="94" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#d9c9a3">264 tested on all OSes</text>
   <rect x="200" y="85" width="10" height="10" fill="#d9862b" stroke="#5c4a26" stroke-width="1"/>
-  <text x="216" y="94" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#d9c9a3">291 tested on some OSes</text>
+  <text x="216" y="94" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#d9c9a3">297 tested on some OSes</text>
   <rect x="386" y="85" width="10" height="10" fill="#9c6f2c" stroke="#5c4a26" stroke-width="1"/>
-  <text x="402" y="94" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#d9c9a3">291 have a test</text>
+  <text x="402" y="94" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#d9c9a3">297 have a test</text>
   <rect x="519" y="85" width="10" height="10" fill="#6a5632" stroke="#5c4a26" stroke-width="1"/>
-  <text x="535" y="94" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#d9c9a3">292 built</text>
+  <text x="535" y="94" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#d9c9a3">298 built</text>
   <rect x="613" y="85" width="10" height="10" fill="#2b2418" stroke="#5c4a26" stroke-width="1"/>
   <text x="629" y="94" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#d9c9a3">0 not built yet</text>
   <text x="780" y="110" text-anchor="end" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#d9c9a3">1 need the game to test · 4 not needed</text>
@@ -90,19 +90,19 @@
   <rect x="587" y="389" width="10" height="10" fill="#2b2418" stroke="#5c4a26" stroke-width="1"/>
   <text x="603" y="398" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#d9c9a3">0 not built yet</text>
   <text x="20" y="426" font-family="Consolas, 'Courier New', monospace" font-size="13" fill="#d9c9a3">Mods</text>
-  <text x="780" y="426" text-anchor="end" font-family="Consolas, 'Courier New', monospace" font-size="13" fill="#f2c14e">55 features · 100.0% tested on all OSes</text>
+  <text x="780" y="426" text-anchor="end" font-family="Consolas, 'Courier New', monospace" font-size="13" fill="#f2c14e">61 features · 100.0% tested on all OSes</text>
   <clipPath id="c5"><rect x="20" y="434" width="760" height="12" rx="4"/></clipPath>
   <rect x="20" y="434" width="760" height="12" rx="4" fill="#2b2418"/>
   <rect x="20" y="434" width="760" height="12" fill="#f2c14e" clip-path="url(#c5)"/>
   <rect x="20" y="434" width="760" height="12" rx="4" fill="none" stroke="#5c4a26" stroke-width="1"/>
   <rect x="20" y="453" width="10" height="10" fill="#f2c14e" stroke="#5c4a26" stroke-width="1"/>
-  <text x="36" y="462" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#d9c9a3">55 tested on all OSes</text>
+  <text x="36" y="462" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#d9c9a3">61 tested on all OSes</text>
   <rect x="193" y="453" width="10" height="10" fill="#d9862b" stroke="#5c4a26" stroke-width="1"/>
-  <text x="209" y="462" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#d9c9a3">55 tested on some OSes</text>
+  <text x="209" y="462" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#d9c9a3">61 tested on some OSes</text>
   <rect x="373" y="453" width="10" height="10" fill="#9c6f2c" stroke="#5c4a26" stroke-width="1"/>
-  <text x="389" y="462" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#d9c9a3">55 have a test</text>
+  <text x="389" y="462" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#d9c9a3">61 have a test</text>
   <rect x="500" y="453" width="10" height="10" fill="#6a5632" stroke="#5c4a26" stroke-width="1"/>
-  <text x="516" y="462" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#d9c9a3">55 built</text>
+  <text x="516" y="462" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#d9c9a3">61 built</text>
   <rect x="587" y="453" width="10" height="10" fill="#2b2418" stroke="#5c4a26" stroke-width="1"/>
   <text x="603" y="462" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#d9c9a3">0 not built yet</text>
   <text x="780" y="478" text-anchor="end" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#d9c9a3">2 not needed</text>

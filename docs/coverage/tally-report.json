@@ -4,12 +4,12 @@
   "repo": "nvmod-rs",
   "results": true,
   "totals": {
-    "total": 292,
+    "total": 298,
     "missing": 0,
-    "implemented": 292,
-    "tagged": 291,
-    "passing": 291,
-    "covered": 258,
+    "implemented": 298,
+    "tagged": 297,
+    "passing": 297,
+    "covered": 264,
     "gated": 1,
     "not_applicable": 2,
     "deferred": 2
@@ -17,12 +17,12 @@
   "headline": {
     "title": "All areas",
     "counts": {
-      "total": 292,
+      "total": 298,
       "missing": 0,
-      "implemented": 292,
-      "tagged": 291,
-      "passing": 291,
-      "covered": 258,
+      "implemented": 298,
+      "tagged": 297,
+      "passing": 297,
+      "covered": 264,
       "gated": 1,
       "not_applicable": 2,
       "deferred": 2
@@ -1826,12 +1826,12 @@
       "id": "mods",
       "title": "Mods",
       "counts": {
-        "total": 55,
+        "total": 61,
         "missing": 0,
-        "implemented": 55,
-        "tagged": 55,
-        "passing": 55,
-        "covered": 55,
+        "implemented": 61,
+        "tagged": 61,
+        "passing": 61,
+        "covered": 61,
         "gated": 0,
         "not_applicable": 0,
         "deferred": 2
@@ -2347,12 +2347,12 @@
           "title": "The life of a Mod",
           "origin": "ours",
           "counts": {
-            "total": 18,
+            "total": 24,
             "missing": 0,
-            "implemented": 18,
-            "tagged": 18,
-            "passing": 18,
-            "covered": 18,
+            "implemented": 24,
+            "tagged": 24,
+            "passing": 24,
+            "covered": 24,
             "gated": 0,
             "not_applicable": 0,
             "deferred": 0
@@ -2507,6 +2507,90 @@
               "state": "covered",
               "tests": [
                 "crates/nvmod-cli/tests/mods_life.rs::a_separator_has_mo2s_form_and_removing_it_leaves_the_other_lines"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "mods.lifecycle.groups_by_separator",
+              "title": "A separator closes its group: the entries above it, back to the previous separator; the rest belong to none",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-cli/tests/mod_groups.rs::a_separator_closes_its_group_and_the_rows_say_which"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "mods.lifecycle.separator_move",
+              "title": "Move a separator with its whole group, as one undoable step that writes nothing when it is already there",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-cli/tests/mod_groups.rs::a_move_takes_the_whole_group_and_changes_which_file_wins"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "mods.lifecycle.separator_move_all_profiles",
+              "title": "Move, rename or remove a separator in every profile that has it, as one undoable step",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-cli/tests/mod_groups.rs::all_profiles_moves_the_group_where_it_exists_in_one_undoable_step"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "mods.lifecycle.move_mod_between_groups",
+              "title": "Move a Mod into a group, out of one or into an empty one with one reorder step",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-cli/tests/mod_groups.rs::a_mod_goes_into_a_group_out_of_one_or_into_an_empty_one_with_one_reorder"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "mods.lifecycle.unlisted_mods",
+              "title": "List the installed Mods a profile does not list",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-cli/tests/mod_groups.rs::the_unlisted_mods_are_the_installed_ones_the_profile_lacks"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "mods.lifecycle.adopt",
+              "title": "List an installed Mod in a profile, disabled unless asked, as one undoable step",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-cli/tests/mod_groups.rs::adopting_lists_one_mod_disabled_at_the_bottom_unless_told_otherwise"
               ],
               "platforms": {
                 "linux": true,

@@ -4,7 +4,7 @@ Generated on main by tally from `catalogue/` (docs/TESTING.md, "Feature catalogu
 
 | | Built | Has a test | Tested on some OSes | Tested on all OSes | Not built yet | Needs the game to test | Not needed |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Total** | 292/292 | 291 | 291 | 258 | 0 | 1 | 4 |
+| **Total** | 298/298 | 297 | 297 | 264 | 0 | 1 | 4 |
 | **Library and command line** | 21/21 | 21 | 21 | 19 | 0 | 0 | 1 |
 | The nvmod command (`api.cli`) | 11/11 | 11 | 11 | 9 | 0 | 0 | 1 |
 | The nvmod-api jobs (`api.jobs`) | 10/10 | 10 | 10 | 10 | 0 | 0 | 0 |
@@ -21,11 +21,11 @@ Generated on main by tally from `catalogue/` (docs/TESTING.md, "Feature catalogu
 | Creating an Instance (`instance.init`) | 6/6 | 6 | 6 | 6 | 0 | 0 | 0 |
 | Instance file and schemas (`instance.model`) | 5/5 | 5 | 5 | 5 | 0 | 0 | 0 |
 | Profiles (`instance.profiles`) | 9/9 | 9 | 9 | 9 | 0 | 0 | 0 |
-| **Mods** | 55/55 | 55 | 55 | 55 | 0 | 0 | 2 |
+| **Mods** | 61/61 | 61 | 61 | 61 | 0 | 0 | 2 |
 | The downloads library (`mods.downloads`) | 6/6 | 6 | 6 | 6 | 0 | 0 | 2 |
 | FOMOD installers (`mods.fomod`) | 11/11 | 11 | 11 | 11 | 0 | 0 | 0 |
 | Installing a mod (`mods.install`) | 14/14 | 14 | 14 | 14 | 0 | 0 | 0 |
-| The life of a Mod (`mods.lifecycle`) | 18/18 | 18 | 18 | 18 | 0 | 0 | 0 |
+| The life of a Mod (`mods.lifecycle`) | 24/24 | 24 | 24 | 24 | 0 | 0 | 0 |
 | The Overwrite folder (`mods.overwrite`) | 6/6 | 6 | 6 | 6 | 0 | 0 | 0 |
 | **Plugins and load order** | 25/25 | 25 | 25 | 25 | 0 | 0 | 0 |
 | Plugins (`plugins.order`) | 12/12 | 12 | 12 | 12 | 0 | 0 | 0 |
@@ -278,6 +278,12 @@ Generated on main by tally from `catalogue/` (docs/TESTING.md, "Feature catalogu
 | Hide and unhide one file of a Mod | `mods.lifecycle.hide_unhide` | tested on all OSes | `crates/nvmod-cli/tests/mods_life.rs::hide_and_unhide_round_trip_a_file_and_the_staging_tree_follows` |
 | Notes on a Mod are kept in meta.ini | `mods.lifecycle.notes` | tested on all OSes | `crates/nvmod-cli/tests/mods_life.rs::a_note_is_written_to_meta_ini_and_rolled_back` |
 | Separators in MO2's form | `mods.lifecycle.separators` | tested on all OSes | `crates/nvmod-cli/tests/mods_life.rs::a_separator_has_mo2s_form_and_removing_it_leaves_the_other_lines` |
+| A separator closes its group: the entries above it, back to the previous separator; the rest belong to none | `mods.lifecycle.groups_by_separator` | tested on all OSes | `crates/nvmod-cli/tests/mod_groups.rs::a_separator_closes_its_group_and_the_rows_say_which` |
+| Move a separator with its whole group, as one undoable step that writes nothing when it is already there | `mods.lifecycle.separator_move` | tested on all OSes | `crates/nvmod-cli/tests/mod_groups.rs::a_move_takes_the_whole_group_and_changes_which_file_wins` |
+| Move, rename or remove a separator in every profile that has it, as one undoable step | `mods.lifecycle.separator_move_all_profiles` | tested on all OSes | `crates/nvmod-cli/tests/mod_groups.rs::all_profiles_moves_the_group_where_it_exists_in_one_undoable_step` |
+| Move a Mod into a group, out of one or into an empty one with one reorder step | `mods.lifecycle.move_mod_between_groups` | tested on all OSes | `crates/nvmod-cli/tests/mod_groups.rs::a_mod_goes_into_a_group_out_of_one_or_into_an_empty_one_with_one_reorder` |
+| List the installed Mods a profile does not list | `mods.lifecycle.unlisted_mods` | tested on all OSes | `crates/nvmod-cli/tests/mod_groups.rs::the_unlisted_mods_are_the_installed_ones_the_profile_lacks` |
+| List an installed Mod in a profile, disabled unless asked, as one undoable step | `mods.lifecycle.adopt` | tested on all OSes | `crates/nvmod-cli/tests/mod_groups.rs::adopting_lists_one_mod_disabled_at_the_bottom_unless_told_otherwise` |
 | Categories are set, listed and filtered | `mods.lifecycle.categories` | tested on all OSes | `crates/nvmod-cli/tests/mods_life.rs::categories_are_set_listed_filtered_and_the_file_is_untouched` |
 | Disabling a Mod takes out the plugins only it provides, never base plugins | `mods.lifecycle.disable_deactivates_plugins` | tested on all OSes | `crates/nvmod-cli/tests/mods_disable_plugins.rs::disabling_a_mod_that_ships_base_masters_takes_out_only_what_no_one_else_provides` |
 | Enabling a Mod puts back the plugins its disable took out | `mods.lifecycle.enable_restores_plugins` | tested on all OSes | `crates/nvmod-cli/tests/mods_disable_plugins.rs::disable_then_enable_is_the_identity_on_the_profile_files_and_the_plugin_report` |
