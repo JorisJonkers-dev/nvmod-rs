@@ -58,3 +58,8 @@ status = "implemented"
 id = "xml_encodings"
 title = "FOMOD XML in UTF-16 or with a byte-order mark is read"
 status = "implemented"
+
+[[item]]
+id = "every_choice"
+title = "A caller can have every real choice asked, not only those that cannot be inferred"
+status = "implemented"

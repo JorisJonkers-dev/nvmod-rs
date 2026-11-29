@@ -40,6 +40,11 @@ pub struct NextRequest {
     /// Answers to show ticked in the groups that are not answered yet.
     #[serde(default)]
     pub previous: BTreeMap<String, Vec<String>>,
+    /// Ask every group that has a real choice (more than one valid answer), also when the author's types would
+    /// settle it: such a group has no `decided`, and its options are ticked from `previous`, else the `Required`
+    /// and `Recommended` ones. Without it only the groups that cannot be settled are asked.
+    #[serde(default)]
+    pub every_choice: bool,
     /// Reconfigure this installed Mod: its saved answers are the `previous` ones (unless `previous` is given),
     /// and its saved archive is used when `archive` is not.
     #[serde(default)]
@@ -98,6 +103,8 @@ pub fn next(
         return Ok(Outcome::Cancelled);
     }
     let session = Session::open(&instance, &profile, &archive, limits).map_err(refused)?;
-    let event = session.next(&request.answers, &previous).map_err(refused)?;
+    let event = session
+        .next_with(&request.answers, &previous, request.every_choice)
+        .map_err(refused)?;
     Ok(Outcome::Done(event))
 }
