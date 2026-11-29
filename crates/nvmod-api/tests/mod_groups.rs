@@ -32,7 +32,11 @@ impl Scratch {
             write_file(&root, &format!("mods/{m}/f.txt"), m.as_bytes());
         }
         for s in ["One", "Two"] {
-            write_file(&root, &format!("mods/{s}_separator/meta.ini"), b"[General]\r\n");
+            write_file(
+                &root,
+                &format!("mods/{s}_separator/meta.ini"),
+                b"[General]\r\n",
+            );
         }
         write_file(&root, "profiles/Default/modlist.txt", LIST);
         Self { _base: base, inst }
@@ -70,7 +74,9 @@ fn a_group_moves_through_the_library_and_a_dry_run_says_the_same() {
         &CancelToken::new(),
     )
     .unwrap();
-    let Outcome::Done(dry) = dry else { panic!("cancelled") };
+    let Outcome::Done(dry) = dry else {
+        panic!("cancelled")
+    };
     assert_eq!(dry.status, "dry-run");
     assert_eq!(snapshot(&s.root()), before);
     let Outcome::Done(real) = separator(
@@ -163,7 +169,11 @@ fn a_cancelled_call_is_a_result_and_a_running_game_refuses() {
     let cancel = CancelToken::new();
     cancel.cancel();
     assert!(matches!(
-        separator(&s.move_request("Two", Place::Top, false), &mut NoProgress, &cancel),
+        separator(
+            &s.move_request("Two", Place::Top, false),
+            &mut NoProgress,
+            &cancel
+        ),
         Ok(Outcome::Cancelled)
     ));
     let adopt_request = AdoptRequest {
@@ -239,7 +249,11 @@ fn unlisted_and_adopt_work_through_the_library() {
     };
     assert_eq!(listing.profile, "Default");
     assert_eq!(
-        listing.mods.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(),
+        listing
+            .mods
+            .iter()
+            .map(|m| m.name.as_str())
+            .collect::<Vec<_>>(),
         ["Spare"]
     );
     let request = AdoptRequest {

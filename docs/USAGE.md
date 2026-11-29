@@ -32,6 +32,9 @@ nvmod init --base "<game folder>" --instance ~/fnv                 # a new Insta
 nvmod import-mo2 --mo2 <MO2 folder> --instance ~/fnv --base "<game folder>"
 nvmod install <mod archive> --instance ~/fnv --interactive         # a FOMOD installer asks on the terminal
 nvmod mods list --instance ~/fnv
+nvmod mods separator move "Armour" --after "Weapons" --instance ~/fnv   # a group, with all its Mods, as one step
+nvmod mods unlisted --instance ~/fnv --profile New                 # installed Mods this profile does not list
+nvmod mods adopt "Some Mod" --instance ~/fnv --profile New         # list one of them (disabled unless --enabled)
 nvmod stage --instance ~/fnv                                       # the profile's data folder
 nvmod sort --instance ~/fnv --fetch-masterlist                     # print the LOOT order; --apply writes it
 nvmod conflicts --instance ~/fnv

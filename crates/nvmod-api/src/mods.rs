@@ -477,7 +477,10 @@ pub fn adopt(
     guard(&instance, request.dry_run, ADOPT)?;
     let action = Action::Adopt {
         enabled: request.enabled,
-        place: request.to.as_ref().map_or(inner::Place::Bottom, Place::inner),
+        place: request
+            .to
+            .as_ref()
+            .map_or(inner::Place::Bottom, Place::inner),
     };
     progress.report(&Event::step("write-modlist", "mods.adopt.writing"));
     lifecycle::apply(&instance, &profile, &request.name, &action, request.dry_run)

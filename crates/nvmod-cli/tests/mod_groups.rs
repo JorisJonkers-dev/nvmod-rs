@@ -146,8 +146,7 @@ impl Scratch {
     }
 
     fn journals(&self) -> usize {
-        fs::read_dir(self.root().join(".nvmod/journal"))
-            .map_or(0, |d| d.flatten().count())
+        fs::read_dir(self.root().join(".nvmod/journal")).map_or(0, |d| d.flatten().count())
     }
 
     /// Everything except the journal itself and the manifests of built trees (hard-link ids and times).
@@ -412,7 +411,14 @@ fn an_injected_failure_puts_everything_back_and_exits_4() {
         let s = Scratch::new();
         let before = s.tree();
         let (code, _, err) = s.run_env(
-            &["separator", "move", "Alpha", "--before", "Gamma", "--all-profiles"],
+            &[
+                "separator",
+                "move",
+                "Alpha",
+                "--before",
+                "Gamma",
+                "--all-profiles",
+            ],
             &[("NVMOD_FAIL_AT", step)],
         );
         assert_eq!(code, 4, "{step}: {err}");
@@ -461,10 +467,31 @@ fn all_profiles_moves_the_group_where_it_exists_in_one_undoable_step() {
     // Alt: Gamma was first, Alpha second; Gamma is now after Alpha.
     assert_eq!(
         s.lines("Alt")[1..],
-        ["+A1", "-Alpha_separator", "+C1", "-Gamma_separator", "+Loose1"]
+        [
+            "+A1",
+            "-Alpha_separator",
+            "+C1",
+            "-Gamma_separator",
+            "+Loose1"
+        ]
     );
-    // A profile that lacks the anchor is left alone and named.
+    // The dry run names what the move does in the other profile, so which files win there is no surprise.
     let r = s.json(&[
+        "separator",
+        "move",
+        "Gamma",
+        "--before",
+        "Alpha",
+        "--all-profiles",
+        "--dry-run",
+    ]);
+    assert_eq!(
+        r["other_profile_moves"],
+        serde_json::json!([{"profile": "Alt", "moved": ["C1", "Gamma_separator"], "passed": ["A1", "Alpha_separator"]}])
+    );
+    // A profile that has the separator but not the anchor refuses the whole command: nothing changes anywhere.
+    let mid = s.tree();
+    let (code, _, err) = s.run(&[
         "separator",
         "move",
         "Alpha",
@@ -472,7 +499,15 @@ fn all_profiles_moves_the_group_where_it_exists_in_one_undoable_step() {
         "Beta",
         "--all-profiles",
     ]);
-    assert_eq!(r["other_profiles_skipped"], serde_json::json!(["Alt"]));
+    assert_eq!(code, 2, "{err}");
+    assert!(
+        err.contains("profile `Alt`") && err.contains("nothing was changed"),
+        "{err}"
+    );
+    assert_eq!(s.tree(), mid);
+    // A profile that lacks the moved separator is not affected, and says so.
+    let r = s.json(&["separator", "move", "Beta", "--top", "--all-profiles"]);
+    assert_eq!(r["other_profiles_unaffected"], serde_json::json!(["Alt"]));
     s.rollback();
     s.rollback();
     assert_eq!(s.tree(), before);
@@ -482,13 +517,7 @@ fn all_profiles_moves_the_group_where_it_exists_in_one_undoable_step() {
 fn rename_and_remove_with_all_profiles_leave_no_line_without_a_folder() {
     let s = Scratch::new();
     let before = s.tree();
-    let r = s.json(&[
-        "separator",
-        "rename",
-        "Alpha",
-        "First",
-        "--all-profiles",
-    ]);
+    let r = s.json(&["separator", "rename", "Alpha", "First", "--all-profiles"]);
     assert_eq!(r["other_profiles"], serde_json::json!(["Alt"]));
     assert!(s.lines("Alt").contains(&"-First_separator".to_owned()));
     assert!(s.lines("Default").contains(&"-First_separator".to_owned()));
@@ -496,8 +525,7 @@ fn rename_and_remove_with_all_profiles_leave_no_line_without_a_folder() {
     let r = s.json(&["separator", "remove", "Gamma", "--all-profiles"]);
     assert_eq!(r["other_profiles"], serde_json::json!(["Alt"]));
     assert_eq!(
-        r["detail"],
-        "2 entr(ies) now belong to no group",
+        r["detail"], "2 entr(ies) now belong to no group",
         "the last group's Mods fall out of every group"
     );
     assert!(!s.lines("Alt").iter().any(|l| l.contains("Gamma")));
@@ -566,10 +594,19 @@ fn a_mod_goes_into_a_group_out_of_one_or_into_an_empty_one_with_one_reorder() {
     // Into Beta (it ends up just above the separator, the lowest priority of the group), out of Alpha to no
     // group (the bottom), into the empty group, and to the top of Gamma (just under the separator above it).
     for (args, group) in [
-        (&["reorder", "Loose1", "--before", "Beta_separator"][..], "Beta"),
+        (
+            &["reorder", "Loose1", "--before", "Beta_separator"][..],
+            "Beta",
+        ),
         (&["reorder", "A1", "--bottom"][..], ""),
-        (&["reorder", "Loose2", "--before", "Empty_separator"][..], "Empty"),
-        (&["reorder", "Loose1", "--after", "Empty_separator"][..], "Gamma"),
+        (
+            &["reorder", "Loose2", "--before", "Empty_separator"][..],
+            "Empty",
+        ),
+        (
+            &["reorder", "Loose1", "--after", "Empty_separator"][..],
+            "Gamma",
+        ),
     ] {
         let journals = s.journals();
         let r = s.json(args);
@@ -656,10 +693,7 @@ fn adopting_lists_one_mod_disabled_at_the_bottom_unless_told_otherwise() {
         .unwrap();
     assert_eq!(row["group"], "Beta");
     assert_eq!(row["state"], "enabled");
-    assert_eq!(
-        names(&listing).iter().filter(|n| *n == "Spare").count(),
-        1
-    );
+    assert_eq!(names(&listing).iter().filter(|n| *n == "Spare").count(), 1);
     s.rollback();
     assert_eq!(s.tree(), before);
 }
@@ -681,10 +715,8 @@ fn adopting_refuses_what_it_cannot_list_and_a_failure_puts_everything_back() {
     }
     assert_eq!(s.tree(), before);
     for step in ["lists", "stage"] {
-        let (code, _, err) = s.run_env(
-            &["adopt", "Spare", "--enabled"],
-            &[("NVMOD_FAIL_AT", step)],
-        );
+        let (code, _, err) =
+            s.run_env(&["adopt", "Spare", "--enabled"], &[("NVMOD_FAIL_AT", step)]);
         assert_eq!(code, 4, "{step}: {err}");
         assert_eq!(s.tree(), before, "{step}");
     }

@@ -164,6 +164,27 @@ impl Action {
     }
 }
 
+/// What a group move does in one other profile.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ProfileMove {
+    /// The profile.
+    pub profile: String,
+    /// The entries of the moved group, in file order before the move.
+    pub moved: Vec<String>,
+    /// The entries of the groups it passed.
+    pub passed: Vec<String>,
+}
+
+/// What an edit does to the `modlist.txt` of one other profile.
+enum Other {
+    /// The profile does not list the separator: nothing to change.
+    Absent,
+    /// Already as wanted.
+    Same,
+    /// The new bytes, and for a move what moved and what it passed.
+    Changed(Vec<u8>, Vec<String>, Vec<String>),
+}
+
 /// The result of a change or a dry run.
 #[derive(Debug, Clone, Serialize)]
 pub struct Report {
@@ -204,9 +225,13 @@ pub struct Report {
     /// With `--all-profiles`: the other profiles whose `modlist.txt` was changed (or would be).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub other_profiles: Vec<String>,
-    /// With `--all-profiles`: the other profiles that list the separator but not the anchor of a move, left alone.
+    /// With `--all-profiles` and a move: what the move does in each other profile it changes, so a dry run says
+    /// which entries change priority there too.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub other_profiles_skipped: Vec<String>,
+    pub other_profile_moves: Vec<ProfileMove>,
+    /// With `--all-profiles`: the other profiles that do not list the separator, so there is nothing to change.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub other_profiles_unaffected: Vec<String>,
     /// Files in the Staging tree after the change; `None` when it was not staged again.
     pub staged_files: Option<usize>,
     /// The journal `nvmod rollback` uses; `None` for a dry run or when nothing changed.
@@ -322,7 +347,8 @@ struct Plan {
     moved: Vec<String>,
     passed: Vec<String>,
     other_profiles: Vec<String>,
-    other_profiles_skipped: Vec<String>,
+    other_profile_moves: Vec<ProfileMove>,
+    other_profiles_unaffected: Vec<String>,
     /// Build the Staging tree again although no step ran.
     restage: bool,
     /// A sweep: journaled, but a stop is not rolled back (the files moved are what the program wrote).
@@ -848,25 +874,45 @@ impl Ctx<'_> {
             .collect()
     }
 
-    /// Plan `edit` on the `modlist.txt` of every other profile: `Ok(Some(new))` changes it, `Ok(None)` leaves it,
-    /// and a refusal means the profile lacks what the edit needs (it is named in the report and left alone).
+    /// Plan `edit` on the `modlist.txt` of every other profile, all or nothing: when one profile cannot take the
+    /// edit (it lists the separator but not the anchor, or lists a name twice) the whole command is refused and
+    /// names it, so no profile is changed and the others never differ from what the report says.
     fn in_other_profiles(
         &self,
         plan: &mut Plan,
-        edit: impl Fn(&[u8]) -> Result<Option<Vec<u8>>, ModsError>,
-    ) {
+        edit: impl Fn(&[u8]) -> Result<Other, ModsError>,
+    ) -> Result<(), ModsError> {
+        let mut refused = Vec::new();
         for (profile, bytes) in self.other_lists() {
             match edit(&bytes) {
-                Ok(Some(new)) => {
+                Ok(Other::Changed(new, moved, passed)) => {
                     plan.steps.push(Step::Write {
                         path: format!("profiles/{profile}/modlist.txt"),
                         bytes: new,
                     });
+                    if !moved.is_empty() {
+                        plan.other_profile_moves.push(ProfileMove {
+                            profile: profile.clone(),
+                            moved,
+                            passed,
+                        });
+                    }
                     plan.other_profiles.push(profile);
                 }
-                Ok(None) => {}
-                Err(_) => plan.other_profiles_skipped.push(profile),
+                Ok(Other::Same) => {}
+                Ok(Other::Absent) => plan.other_profiles_unaffected.push(profile),
+                Err(ModsError::Refused(why) | ModsError::Failed(why)) => {
+                    refused.push(format!("profile `{profile}`: {why}"));
+                }
             }
+        }
+        if refused.is_empty() {
+            Ok(())
+        } else {
+            refuse(format!(
+                "--all-profiles needs every profile to take the change, and nothing was changed: {}",
+                refused.join("; ")
+            ))
         }
     }
 
@@ -900,8 +946,9 @@ impl Ctx<'_> {
         plan.modlist = Some(join(&lines));
         if all_profiles {
             self.in_other_profiles(plan, |bytes| {
-                Ok(groups::rename_entry(bytes, &found.name, &new))
-            });
+                Ok(groups::rename_entry(bytes, &found.name, &new)
+                    .map_or(Other::Absent, |b| Other::Changed(b, Vec::new(), Vec::new())))
+            })?;
         }
         plan.new_name = Some(new);
         plan.stage = true;
@@ -940,7 +987,10 @@ impl Ctx<'_> {
             None => format!("{members} entr(ies) now belong to no group"),
         });
         if all_profiles {
-            self.in_other_profiles(plan, |bytes| Ok(groups::remove_entry(bytes, &found.name)));
+            self.in_other_profiles(plan, |bytes| {
+                Ok(groups::remove_entry(bytes, &found.name)
+                    .map_or(Other::Absent, |b| Other::Changed(b, Vec::new(), Vec::new())))
+            })?;
         }
         plan.stage = true;
         Ok(())
@@ -966,9 +1016,16 @@ impl Ctx<'_> {
         }
         if all_profiles {
             self.in_other_profiles(plan, |bytes| {
+                if !groups::has_group(bytes, &found.name) {
+                    return Ok(Other::Absent);
+                }
                 let moved = groups::move_group(bytes, &found.name, place)?;
-                Ok((!moved.moved.is_empty()).then_some(moved.bytes))
-            });
+                Ok(if moved.moved.is_empty() {
+                    Other::Same
+                } else {
+                    Other::Changed(moved.bytes, moved.moved, moved.passed)
+                })
+            })?;
         }
         Ok(())
     }
@@ -1277,7 +1334,8 @@ pub fn apply(
         moved: plan.moved.clone(),
         passed: plan.passed.clone(),
         other_profiles: plan.other_profiles.clone(),
-        other_profiles_skipped: plan.other_profiles_skipped.clone(),
+        other_profile_moves: plan.other_profile_moves.clone(),
+        other_profiles_unaffected: plan.other_profiles_unaffected.clone(),
         staged_files: None,
         journal: None,
     };

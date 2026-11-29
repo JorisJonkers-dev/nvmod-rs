@@ -208,6 +208,14 @@ fn find_block(parsed: &Parsed<'_>, blocks: &[Vec<usize>], label: &str) -> Result
     }
 }
 
+/// Whether the file has a group closed by the separator named exactly `name`.
+pub(crate) fn has_group(bytes: &[u8], name: &str) -> bool {
+    Parsed::parse(bytes)
+        .entries
+        .iter()
+        .any(|e| e.boundary && e.name == name)
+}
+
 /// What moving a group does.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Moved {
@@ -453,7 +461,10 @@ mod tests {
         let both = b"-Foo_separator\r\n+A\r\n-foo_separator\r\n";
         assert!(move_group(both, "Foo", &Place::Bottom).is_ok());
         let e = move_group(both, "FOO", &Place::Bottom).unwrap_err();
-        assert!(matches!(&e, ModsError::Refused(w) if w.contains("several")), "{e:?}");
+        assert!(
+            matches!(&e, ModsError::Refused(w) if w.contains("several")),
+            "{e:?}"
+        );
         for bad in ["Nope", "A", "DLC", ""] {
             assert!(matches!(
                 move_group(LIST, bad, &Place::Top),
@@ -469,7 +480,10 @@ mod tests {
     fn a_foreign_separator_is_a_member_and_a_repeated_name_refuses_a_move() {
         let list = b"+A\r\n*X_separator\r\n-G_separator\r\n-H_separator\r\n";
         let p = Parsed::parse(list);
-        assert_eq!(names(&p), ["A", "X_separator", "G_separator", "H_separator"]);
+        assert_eq!(
+            names(&p),
+            ["A", "X_separator", "G_separator", "H_separator"]
+        );
         let m = move_group(list, "H", &Place::Top).unwrap();
         assert_eq!(
             lines(&m.bytes),
@@ -477,7 +491,10 @@ mod tests {
         );
         let twice = b"+A\r\n-G_separator\r\n-A\r\n-H_separator\r\n";
         let e = move_group(twice, "H", &Place::Top).unwrap_err();
-        assert!(matches!(&e, ModsError::Refused(w) if w.contains("more than once")), "{e:?}");
+        assert!(
+            matches!(&e, ModsError::Refused(w) if w.contains("more than once")),
+            "{e:?}"
+        );
     }
 
     #[test]
@@ -519,14 +536,17 @@ mod tests {
             rename_entry(list, "Old_separator", "New_separator").unwrap(),
             b"# h\n+A\r\n-New_separator\r\nB\r\n"
         );
-        assert_eq!(rename_entry(list, "B", "C").unwrap(), b"# h\n+A\r\n-Old_separator\r\nC\r\n");
-        assert_eq!(remove_entry(list, "A").unwrap(), b"# h\n-Old_separator\r\nB\r\n");
+        assert_eq!(
+            rename_entry(list, "B", "C").unwrap(),
+            b"# h\n+A\r\n-Old_separator\r\nC\r\n"
+        );
+        assert_eq!(
+            remove_entry(list, "A").unwrap(),
+            b"# h\n-Old_separator\r\nB\r\n"
+        );
         assert!(remove_entry(list, "Nope").is_none());
         assert!(rename_entry(list, "Nope", "x").is_none());
-        assert_eq!(
-            rename_entry(b"*X\n+Y\n", "X", "Z").unwrap(),
-            b"*Z\n+Y\n"
-        );
+        assert_eq!(rename_entry(b"*X\n+Y\n", "X", "Z").unwrap(), b"*Z\n+Y\n");
     }
 
     /// A list of entry lines made of mods, separators and foreign entries with distinct names, odd line ends and

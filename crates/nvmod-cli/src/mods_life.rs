@@ -106,13 +106,26 @@ fn print_report(out: &mut dyn Write, r: &Report) {
         let _ = writeln!(out, "{detail}");
     }
     if !r.other_profiles.is_empty() {
-        let _ = writeln!(out, "other profiles changed: {}", r.other_profiles.join(", "));
-    }
-    if !r.other_profiles_skipped.is_empty() {
         let _ = writeln!(
             out,
-            "other profiles left alone (they lack the separator or the anchor): {}",
-            r.other_profiles_skipped.join(", ")
+            "other profiles changed: {}",
+            r.other_profiles.join(", ")
+        );
+    }
+    for m in &r.other_profile_moves {
+        let _ = writeln!(
+            out,
+            "profile `{}`: moves {}; shifts {}",
+            m.profile,
+            m.moved.join(", "),
+            m.passed.join(", ")
+        );
+    }
+    if !r.other_profiles_unaffected.is_empty() {
+        let _ = writeln!(
+            out,
+            "other profiles that do not list it, left alone: {}",
+            r.other_profiles_unaffected.join(", ")
         );
     }
     if let Some(n) = r.staged_files {
