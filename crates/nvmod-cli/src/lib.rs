@@ -147,7 +147,8 @@ const HELP: &str = "nvmod: install, check and verify the NVSE ecosystem for Fall
   nvmod plugins list --instance <dir> [--profile <name>] [--json]
   nvmod plugins enable <plugin>... [--with-masters] --instance <dir> [--profile <name>] [--dry-run] [--json]
   nvmod plugins disable <plugin>... --instance <dir> [--profile <name>] [--dry-run] [--json]
-  nvmod plugins move <plugin> (--top | --bottom | --before <p> | --after <p>) --instance <dir> [--dry-run]
+  nvmod plugins move <plugin> (--top | --bottom | --before <p> | --after <p>) --instance <dir>
+                [--profile <name>] [--dry-run] [--json]
   nvmod plugins lock <plugin> <position> | unlock <plugin> --instance <dir> [--profile <name>] [--dry-run]
                               the plugin list of a profile: list it (position, active, masters present or missing,
                               lock, provider Mod), enable or disable plugins, move one, hold one at a position
