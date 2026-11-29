@@ -9,6 +9,7 @@
 //! line ends are kept. The profile is staged again when it had a Staging tree and the change touches what the
 //! Staging tree shows. A dry run computes the same plan and writes nothing.
 
+use crate::groups;
 use crate::journal;
 use crate::lists;
 use crate::mods::{Doc, ModsError, Place, join};
@@ -75,9 +76,29 @@ pub enum Action {
     SeparatorRename {
         /// The new label.
         to: String,
+        /// Rename the line in the other profiles too, so none keeps a line whose folder is gone.
+        all_profiles: bool,
     },
-    /// Remove a separator (the target is its label).
-    SeparatorRemove,
+    /// Remove a separator (the target is its label). Its Mods stay where they are.
+    SeparatorRemove {
+        /// Drop the line from the other profiles too.
+        all_profiles: bool,
+    },
+    /// Move a separator with all the entries of its group (the target is its label): to the top, the bottom (before
+    /// the entries that belong to no group) or just before or after another separator's group.
+    SeparatorMove {
+        /// Where the group goes: `Top`, `Bottom`, `Before(label)` or `After(label)`.
+        place: Place,
+        /// Move the group in every other profile that has the separator and the anchor, too.
+        all_profiles: bool,
+    },
+    /// List an installed Mod that this profile's `modlist.txt` lacks (the target is its folder name).
+    Adopt {
+        /// List it enabled; off by default.
+        enabled: bool,
+        /// Where its line goes (the bottom, the lowest priority, when the caller has no wish).
+        place: Place,
+    },
     /// Move files of Overwrite (all of them when `globs` is empty) into a new Mod at the top of the list; the target
     /// is the new Mod's name. The plugins it carries are listed as inactive.
     OverwriteCreateMod {
@@ -130,7 +151,9 @@ impl Action {
             Action::Note { .. } => "note",
             Action::SeparatorAdd { .. } => "separator-add",
             Action::SeparatorRename { .. } => "separator-rename",
-            Action::SeparatorRemove => "separator-remove",
+            Action::SeparatorRemove { .. } => "separator-remove",
+            Action::SeparatorMove { .. } => "separator-move",
+            Action::Adopt { .. } => "adopt",
             Action::Categories { .. } => "category-set",
             Action::OverwriteCreateMod { .. } => "overwrite-create-mod",
             Action::OverwriteMove { .. } => "overwrite-move",
@@ -171,6 +194,19 @@ pub struct Report {
     /// What a sweep found, path by path.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub changes: Vec<nvmod_stage::sweep::Change>,
+    /// A separator move: the entries of the moved group (the separator last), in file order before the move.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub moved: Vec<String>,
+    /// A separator move: the entries of the groups it passed, in file order before the move. Their place changed
+    /// too (by the size of the moved group); their order among themselves did not.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub passed: Vec<String>,
+    /// With `--all-profiles`: the other profiles whose `modlist.txt` was changed (or would be).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub other_profiles: Vec<String>,
+    /// With `--all-profiles`: the other profiles that list the separator but not the anchor of a move, left alone.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub other_profiles_skipped: Vec<String>,
     /// Files in the Staging tree after the change; `None` when it was not staged again.
     pub staged_files: Option<usize>,
     /// The journal `nvmod rollback` uses; `None` for a dry run or when nothing changed.
@@ -283,6 +319,10 @@ struct Plan {
     detail: Option<String>,
     files: Vec<String>,
     changes: Vec<nvmod_stage::sweep::Change>,
+    moved: Vec<String>,
+    passed: Vec<String>,
+    other_profiles: Vec<String>,
+    other_profiles_skipped: Vec<String>,
     /// Build the Staging tree again although no step ran.
     restage: bool,
     /// A sweep: journaled, but a stop is not rolled back (the files moved are what the program wrote).
@@ -466,8 +506,17 @@ impl Ctx<'_> {
             Action::Note { text } => self.note(&mut plan, target, text)?,
             Action::Categories { ids, known } => self.categories(&mut plan, target, ids, known)?,
             Action::SeparatorAdd { place } => self.separator_add(&mut plan, target, place)?,
-            Action::SeparatorRename { to } => self.separator_rename(&mut plan, target, to)?,
-            Action::SeparatorRemove => self.separator_remove(&mut plan, target)?,
+            Action::SeparatorRename { to, all_profiles } => {
+                self.separator_rename(&mut plan, target, to, *all_profiles)?;
+            }
+            Action::SeparatorRemove { all_profiles } => {
+                self.separator_remove(&mut plan, target, *all_profiles)?;
+            }
+            Action::SeparatorMove {
+                place,
+                all_profiles,
+            } => self.separator_move(&mut plan, target, place, *all_profiles)?,
+            Action::Adopt { enabled, place } => self.adopt(&mut plan, target, *enabled, place)?,
             Action::OverwriteCreateMod { globs } => {
                 self.overwrite_create_mod(&mut plan, target, globs)?;
             }
@@ -786,7 +835,48 @@ impl Ctx<'_> {
         Ok(())
     }
 
-    fn separator_rename(&self, plan: &mut Plan, label: &str, to: &str) -> Result<(), ModsError> {
+    /// The `modlist.txt` of every other profile, as `(profile, bytes)`.
+    fn other_lists(&self) -> Vec<(String, Vec<u8>)> {
+        self.instance
+            .profiles()
+            .into_iter()
+            .filter(|p| p != self.profile)
+            .filter_map(|p| {
+                let bytes = fs::read(self.instance.profile_dir(&p).join("modlist.txt")).ok()?;
+                Some((p, bytes))
+            })
+            .collect()
+    }
+
+    /// Plan `edit` on the `modlist.txt` of every other profile: `Ok(Some(new))` changes it, `Ok(None)` leaves it,
+    /// and a refusal means the profile lacks what the edit needs (it is named in the report and left alone).
+    fn in_other_profiles(
+        &self,
+        plan: &mut Plan,
+        edit: impl Fn(&[u8]) -> Result<Option<Vec<u8>>, ModsError>,
+    ) {
+        for (profile, bytes) in self.other_lists() {
+            match edit(&bytes) {
+                Ok(Some(new)) => {
+                    plan.steps.push(Step::Write {
+                        path: format!("profiles/{profile}/modlist.txt"),
+                        bytes: new,
+                    });
+                    plan.other_profiles.push(profile);
+                }
+                Ok(None) => {}
+                Err(_) => plan.other_profiles_skipped.push(profile),
+            }
+        }
+    }
+
+    fn separator_rename(
+        &self,
+        plan: &mut Plan,
+        label: &str,
+        to: &str,
+        all_profiles: bool,
+    ) -> Result<(), ModsError> {
         let found = self.separator_found(label)?;
         valid_name(to, "separator")?;
         let new = separator_name(to);
@@ -808,23 +898,173 @@ impl Ctx<'_> {
         let at = self.doc.entries[i];
         lines[at] = renamed_line(&lines[at], &new);
         plan.modlist = Some(join(&lines));
+        if all_profiles {
+            self.in_other_profiles(plan, |bytes| {
+                Ok(groups::rename_entry(bytes, &found.name, &new))
+            });
+        }
         plan.new_name = Some(new);
         plan.stage = true;
         Ok(())
     }
 
-    fn separator_remove(&self, plan: &mut Plan, label: &str) -> Result<(), ModsError> {
+    fn separator_remove(
+        &self,
+        plan: &mut Plan,
+        label: &str,
+        all_profiles: bool,
+    ) -> Result<(), ModsError> {
         let found = self.separator_found(label)?;
         plan.name.clone_from(&found.name);
         if let Some(folder) = &found.folder {
             plan.steps.push(Step::Trash(folder.clone()));
         }
+        let at = found.entry.unwrap_or_default();
         let mut lines = self.lines();
-        lines.remove(self.doc.entries[found.entry.unwrap_or_default()]);
+        lines.remove(self.doc.entries[at]);
         plan.modlist = Some(join(&lines));
+        // The entries above it join the group below it, or no group when it was the last one.
+        let members = self.parsed.entries[..at]
+            .iter()
+            .rev()
+            .take_while(|e| !(e.kind == EntryKind::Separator && e.state != ModState::Foreign))
+            .count();
+        let next = self.parsed.entries[at + 1..]
+            .iter()
+            .find(|e| e.kind == EntryKind::Separator && e.state != ModState::Foreign);
+        plan.detail = Some(match next {
+            Some(n) => format!(
+                "{members} entr(ies) now belong to `{}`",
+                groups::label_of(&n.name)
+            ),
+            None => format!("{members} entr(ies) now belong to no group"),
+        });
+        if all_profiles {
+            self.in_other_profiles(plan, |bytes| Ok(groups::remove_entry(bytes, &found.name)));
+        }
         plan.stage = true;
         Ok(())
     }
+
+    fn separator_move(
+        &self,
+        plan: &mut Plan,
+        label: &str,
+        place: &Place,
+        all_profiles: bool,
+    ) -> Result<(), ModsError> {
+        let found = self.separator_found(label)?;
+        plan.name.clone_from(&found.name);
+        let text = fs::read(self.instance.profile_dir(self.profile).join("modlist.txt"))
+            .map_err(|e| ModsError::Refused(format!("modlist.txt: {e}")))?;
+        let moved = groups::move_group(&text, &found.name, place)?;
+        if !moved.moved.is_empty() {
+            plan.modlist = Some(moved.bytes);
+            plan.moved = moved.moved;
+            plan.passed = moved.passed;
+            plan.stage = true;
+        }
+        if all_profiles {
+            self.in_other_profiles(plan, |bytes| {
+                let moved = groups::move_group(bytes, &found.name, place)?;
+                Ok((!moved.moved.is_empty()).then_some(moved.bytes))
+            });
+        }
+        Ok(())
+    }
+
+    fn adopt(
+        &self,
+        plan: &mut Plan,
+        target: &str,
+        enabled: bool,
+        place: &Place,
+    ) -> Result<(), ModsError> {
+        let found = resolve(&self.doc, &self.parsed, &self.mods, target)?;
+        if found.entry.is_some() {
+            return refuse(format!(
+                "`{}` is already in modlist.txt of this profile",
+                found.name
+            ));
+        }
+        let folder = Self::folder_or_refuse(&found)?;
+        if folder.ends_with("_separator") {
+            return refuse(format!(
+                "`{folder}` is a separator; use `nvmod mods separator add`"
+            ));
+        }
+        if is_backup_name(folder) {
+            return refuse(format!(
+                "`{folder}` matches MO2's backup rule, so it is never listed"
+            ));
+        }
+        if !self.mods.join(folder).is_dir() {
+            return refuse(format!("`{folder}` is not a Mod folder"));
+        }
+        plan.name = folder.to_owned();
+        let at = insert_index(&self.doc, place)?;
+        let mut lines = self.lines();
+        lines.insert(at, format!("{}{folder}", if enabled { '+' } else { '-' }));
+        plan.modlist = Some(join(&lines));
+        plan.stage = enabled;
+        Ok(())
+    }
+}
+
+/// An installed Mod that a profile's `modlist.txt` lacks.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct UnlistedRow {
+    /// The folder name under `mods/`.
+    pub name: String,
+    /// The plugins (`.esp`, `.esm`, `.esl`) at the top of the folder, sorted.
+    pub plugins: Vec<String>,
+    /// The other profiles whose `modlist.txt` lists it.
+    pub listed_in: Vec<String>,
+}
+
+/// The Mod folders of the Instance that `profile`'s `modlist.txt` does not list, sorted by name. Separators, MO2's
+/// backup folders and anything that is not a folder are left out. Reads only.
+#[must_use]
+pub fn unlisted(instance: &NvmodInstance, profile: &str) -> Vec<UnlistedRow> {
+    let read = |p: &str| {
+        Modlist::parse(&decode(
+            &fs::read(instance.profile_dir(p).join("modlist.txt")).unwrap_or_default(),
+        ))
+    };
+    let own = read(profile);
+    let others: Vec<(String, Modlist)> = instance
+        .profiles()
+        .into_iter()
+        .filter(|p| p != profile)
+        .map(|p| {
+            let list = read(&p);
+            (p, list)
+        })
+        .collect();
+    let lists = |list: &Modlist, name: &str| {
+        list.entries
+            .iter()
+            .any(|e| e.name.eq_ignore_ascii_case(name))
+    };
+    let mut rows: Vec<UnlistedRow> = fs::read_dir(instance.root.join("mods"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().is_dir())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| !n.ends_with("_separator") && !is_backup_name(n) && !lists(&own, n))
+        .map(|name| UnlistedRow {
+            plugins: plugins_of(&instance.root.join("mods").join(&name)),
+            listed_in: others
+                .iter()
+                .filter(|(_, list)| lists(list, &name))
+                .map(|(p, _)| p.clone())
+                .collect(),
+            name,
+        })
+        .collect();
+    rows.sort_by(|a, b| a.name.cmp(&b.name));
+    rows
 }
 
 /// One category of a Mod as `mods list` reports it.
@@ -1034,6 +1274,10 @@ pub fn apply(
         detail: plan.detail.clone(),
         files: plan.files.clone(),
         changes: plan.changes.clone(),
+        moved: plan.moved.clone(),
+        passed: plan.passed.clone(),
+        other_profiles: plan.other_profiles.clone(),
+        other_profiles_skipped: plan.other_profiles_skipped.clone(),
         staged_files: None,
         journal: None,
     };

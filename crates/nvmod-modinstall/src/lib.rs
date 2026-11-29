@@ -12,6 +12,7 @@ pub mod extract;
 pub mod fomod;
 pub use nvmod_journal as journal;
 pub mod lifecycle;
+pub(crate) mod groups;
 mod lists;
 pub mod mods;
 pub mod profiles;

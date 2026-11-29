@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! `nvmod mods remove|rename|create|clone|hide|unhide|note`, `mods separator add|rename|remove` and
-//! `mods category set`: the life of a Mod folder and its separators. A change is journaled (kind `lifecycle`), so
-//! `nvmod rollback` takes it back, and is refused while the game or Mod Organizer runs.
+//! `nvmod mods remove|rename|create|clone|hide|unhide|note`, `mods separator add|rename|remove|move`, `mods adopt`,
+//! `mods unlisted` and `mods category set`: the life of a Mod folder and its separators. A change is journaled
+//! (kind `lifecycle`), so `nvmod rollback` takes it back, and is refused while the game or Mod Organizer runs.
 
 use crate::{OK, REFUSED, ROLLED_BACK, USAGE, args::Args};
 use nvmod_instance::NvmodInstance;
@@ -16,9 +16,14 @@ pub(crate) const USAGE_TEXT: &str = "usage: nvmod mods remove <mod> [--force] [c
        nvmod mods clone <mod> [--name <name>] [--hardlink] [common options]
        nvmod mods hide|unhide <mod> <path inside the Mod> [common options]
        nvmod mods note <mod> <text> [common options]
-       nvmod mods separator add <label> (--before <mod> | --after <mod>) [common options]
-       nvmod mods separator rename <label> <new label> [common options]
-       nvmod mods separator remove <label> [common options]
+       nvmod mods separator add <label> (--top | --bottom | --before <mod> | --after <mod>) [common options]
+       nvmod mods separator rename <label> <new label> [--all-profiles] [common options]
+       nvmod mods separator remove <label> [--all-profiles] [common options]
+       nvmod mods separator move <label> (--top | --bottom | --before <label> | --after <label>) [--all-profiles]
+                [common options]
+       nvmod mods unlisted --instance <dir> [--profile <name>] [--json]
+       nvmod mods adopt <mod> [--enabled] [--top | --bottom | --before <mod> | --after <mod> | --position <n>]
+                [common options]
        nvmod mods category set <mod> [<id>...] [common options]
   common options: --instance <dir> [--profile <name>] [--dry-run] [--json]";
 
@@ -35,6 +40,8 @@ pub(crate) fn handles(sub: Option<&str>) -> bool {
                 | "unhide"
                 | "note"
                 | "separator"
+                | "adopt"
+                | "unlisted"
                 | "category"
         )
     )
@@ -89,6 +96,25 @@ fn print_report(out: &mut dyn Write, r: &Report) {
             r.dependants.join(", ")
         );
     }
+    if !r.moved.is_empty() {
+        let _ = writeln!(out, "moved with the group: {}", r.moved.join(", "));
+    }
+    if !r.passed.is_empty() {
+        let _ = writeln!(out, "shifted by the move: {}", r.passed.join(", "));
+    }
+    if let Some(detail) = r.detail.as_ref().filter(|_| r.action == "separator-remove") {
+        let _ = writeln!(out, "{detail}");
+    }
+    if !r.other_profiles.is_empty() {
+        let _ = writeln!(out, "other profiles changed: {}", r.other_profiles.join(", "));
+    }
+    if !r.other_profiles_skipped.is_empty() {
+        let _ = writeln!(
+            out,
+            "other profiles left alone (they lack the separator or the anchor): {}",
+            r.other_profiles_skipped.join(", ")
+        );
+    }
     if let Some(n) = r.staged_files {
         let _ = writeln!(out, "staged again: {n} file(s)");
     }
@@ -112,7 +138,16 @@ fn known_categories(instance: &NvmodInstance) -> Vec<u32> {
 pub(crate) fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> u8 {
     let args = match Args::parse(
         args,
-        &["json", "dry-run", "top", "bottom", "force", "hardlink"],
+        &[
+            "json",
+            "dry-run",
+            "top",
+            "bottom",
+            "force",
+            "hardlink",
+            "enabled",
+            "all-profiles",
+        ],
         &["instance", "profile", "before", "after", "position", "name"],
     ) {
         Ok(a) if a.option("instance").is_some() && !a.positional.is_empty() => a,
@@ -131,6 +166,9 @@ pub(crate) fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> 
     };
     let words: Vec<&str> = args.positional.iter().map(String::as_str).collect();
     let place = |required| place_of(&args, required);
+    if words == ["unlisted"] {
+        return unlisted(&args, out, err);
+    }
     let parsed: Option<(String, Action)> = match words.as_slice() {
         ["remove", m] => Some((
             (*m).to_owned(),
@@ -176,15 +214,43 @@ pub(crate) fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> 
         ["separator", "add", label] => place(true)
             .ok()
             .flatten()
-            .filter(|p| matches!(p, Place::Before(_) | Place::After(_)))
+            .filter(|p| !matches!(p, Place::Position(_)))
             .map(|p| ((*label).to_owned(), Action::SeparatorAdd { place: p })),
         ["separator", "rename", label, to] => Some((
             (*label).to_owned(),
             Action::SeparatorRename {
                 to: (*to).to_owned(),
+                all_profiles: args.flag("all-profiles"),
             },
         )),
-        ["separator", "remove", label] => Some(((*label).to_owned(), Action::SeparatorRemove)),
+        ["separator", "remove", label] => Some((
+            (*label).to_owned(),
+            Action::SeparatorRemove {
+                all_profiles: args.flag("all-profiles"),
+            },
+        )),
+        ["separator", "move", label] => place(true)
+            .ok()
+            .flatten()
+            .filter(|p| !matches!(p, Place::Position(_)))
+            .map(|p| {
+                (
+                    (*label).to_owned(),
+                    Action::SeparatorMove {
+                        place: p,
+                        all_profiles: args.flag("all-profiles"),
+                    },
+                )
+            }),
+        ["adopt", m] => place(false).ok().map(|p| {
+            (
+                (*m).to_owned(),
+                Action::Adopt {
+                    enabled: args.flag("enabled"),
+                    place: p.unwrap_or(Place::Bottom),
+                },
+            )
+        }),
         ["category", "set", m, ids @ ..] => ids
             .iter()
             .map(|i| i.parse::<u32>().ok())
@@ -252,4 +318,46 @@ pub(crate) fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> 
             ROLLED_BACK
         }
     }
+}
+
+/// `nvmod mods unlisted`: the installed Mods the profile's `modlist.txt` does not list.
+fn unlisted(args: &Args, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
+    use nvmod_api::{NoProgress, Outcome};
+    let request = nvmod_api::mods::UnlistedRequest {
+        instance: Path::new(args.option("instance").unwrap_or_default()).to_path_buf(),
+        profile: args.option("profile").map(str::to_owned),
+    };
+    let listed = match nvmod_api::mods::unlisted(&request, &mut NoProgress, &crate::process_token())
+    {
+        Ok(Outcome::Done(listed)) => listed,
+        Ok(Outcome::Cancelled) => return REFUSED,
+        Err(e) => return crate::job_failure("mods", &e, err),
+    };
+    if args.flag("json") {
+        let _ = writeln!(
+            out,
+            "{}",
+            serde_json::to_string_pretty(&listed).unwrap_or_default()
+        );
+    } else {
+        let _ = writeln!(
+            out,
+            "nvmod mods unlisted: profile `{}`, {} installed Mod(s) it does not list",
+            listed.profile,
+            listed.mods.len()
+        );
+        for m in &listed.mods {
+            let _ = writeln!(
+                out,
+                "  {}{}",
+                m.name,
+                if m.listed_in.is_empty() {
+                    String::new()
+                } else {
+                    format!(" (listed in {})", m.listed_in.join(", "))
+                }
+            );
+        }
+    }
+    OK
 }
