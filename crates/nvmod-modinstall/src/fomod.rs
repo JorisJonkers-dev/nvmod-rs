@@ -336,8 +336,10 @@ impl Module {
             .into_iter()
             .map(|s| Step {
                 name: attr(s, "name").unwrap_or_default().to_owned(),
+                // `visible` is itself a group of conditions (with an `operator`), and some installers put one more
+                // `dependencies` around them; without a condition the step is always shown.
                 visible: child(s, "visible")
-                    .and_then(|v| child(v, "dependencies"))
+                    .filter(|v| v.children().any(|c| c.is_element()))
                     .map(dep_of),
                 groups: ordered(child(s, "optionalFileGroups"), "group")
                     .into_iter()
@@ -1251,6 +1253,55 @@ mod tests {
         );
         let off = Answers::from([("One/Pick".to_owned(), vec!["Off".to_owned()])]);
         assert_eq!(picks(xml, &none(), &off), Ok(vec!["off".to_owned()]));
+    }
+
+    #[test]
+    fn a_page_condition_counts_straight_inside_visible_or_wrapped_in_dependencies() {
+        covers(&[ids::mods::fomod::CONDITIONAL_STEPS]);
+        let shown = |visible: &str, pick: &str| {
+            let flag = |name: &str| {
+                format!(
+                    r#"<plugin name="{name}"><conditionFlags><flag name="f">{name}</flag></conditionFlags><typeDescriptor><type name="Optional"/></typeDescriptor></plugin>"#
+                )
+            };
+            let xml = format!(
+                r#"<config><installSteps order="Explicit">
+                <installStep name="One"><optionalFileGroups><group name="Pick" type="SelectExactlyOne"><plugins order="Explicit">{}{}{}</plugins></group></optionalFileGroups></installStep>
+                <installStep name="Two">{visible}<optionalFileGroups><group name="More" type="SelectAll"><plugins><plugin name="M"><files><file source="more" destination="more"/></files></plugin></plugins></group></optionalFileGroups></installStep>
+                </installSteps></config>"#,
+                flag("a"),
+                flag("b"),
+                flag("c")
+            );
+            let answers = Answers::from([("One/Pick".to_owned(), vec![pick.to_owned()])]);
+            picks(&xml, &none(), &answers).unwrap() == ["more"]
+        };
+        let is = |value: &str| format!(r#"<flagDependency flag="f" value="{value}"/>"#);
+        // The published schema puts the conditions straight inside `visible`; some installers wrap them.
+        let direct = format!("<visible>{}</visible>", is("a"));
+        let wrapped = format!(
+            "<visible><dependencies>{}</dependencies></visible>",
+            is("a")
+        );
+        for visible in [&direct, &wrapped] {
+            assert!(shown(visible, "a"), "{visible}");
+            assert!(!shown(visible, "b"), "{visible}");
+        }
+        // `visible` has an operator of its own, And unless it says Or.
+        let either = format!(r#"<visible operator="Or">{}{}</visible>"#, is("a"), is("b"));
+        assert!(shown(&either, "a") && shown(&either, "b") && !shown(&either, "c"));
+        let both = format!("<visible>{}{}</visible>", is("a"), is("b"));
+        assert!(!shown(&both, "a") && !shown(&both, "b"));
+        let mixed = format!(
+            r#"<visible operator="Or">{}<dependencies operator="And">{}</dependencies></visible>"#,
+            is("a"),
+            is("c")
+        );
+        assert!(shown(&mixed, "a") && shown(&mixed, "c") && !shown(&mixed, "b"));
+        // No condition at all shows the page, whatever the operator.
+        for empty in ["", "<visible/>", r#"<visible operator="Or"></visible>"#] {
+            assert!(shown(empty, "b"), "{empty:?}");
+        }
     }
 
     #[test]
