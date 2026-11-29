@@ -4,7 +4,7 @@ Generated on main by tally from `catalogue/` (docs/TESTING.md, "Feature catalogu
 
 | | Built | Has a test | Tested on some OSes | Tested on all OSes | Not built yet | Needs the game to test | Not needed |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Total** | 298/298 | 297 | 297 | 264 | 0 | 1 | 4 |
+| **Total** | 299/299 | 298 | 298 | 265 | 0 | 1 | 4 |
 | **Library and command line** | 21/21 | 21 | 21 | 19 | 0 | 0 | 1 |
 | The nvmod command (`api.cli`) | 11/11 | 11 | 11 | 9 | 0 | 0 | 1 |
 | The nvmod-api jobs (`api.jobs`) | 10/10 | 10 | 10 | 10 | 0 | 0 | 0 |
@@ -21,9 +21,9 @@ Generated on main by tally from `catalogue/` (docs/TESTING.md, "Feature catalogu
 | Creating an Instance (`instance.init`) | 6/6 | 6 | 6 | 6 | 0 | 0 | 0 |
 | Instance file and schemas (`instance.model`) | 5/5 | 5 | 5 | 5 | 0 | 0 | 0 |
 | Profiles (`instance.profiles`) | 9/9 | 9 | 9 | 9 | 0 | 0 | 0 |
-| **Mods** | 61/61 | 61 | 61 | 61 | 0 | 0 | 2 |
+| **Mods** | 62/62 | 62 | 62 | 62 | 0 | 0 | 2 |
 | The downloads library (`mods.downloads`) | 6/6 | 6 | 6 | 6 | 0 | 0 | 2 |
-| FOMOD installers (`mods.fomod`) | 11/11 | 11 | 11 | 11 | 0 | 0 | 0 |
+| FOMOD installers (`mods.fomod`) | 12/12 | 12 | 12 | 12 | 0 | 0 | 0 |
 | Installing a mod (`mods.install`) | 14/14 | 14 | 14 | 14 | 0 | 0 | 0 |
 | The life of a Mod (`mods.lifecycle`) | 24/24 | 24 | 24 | 24 | 0 | 0 | 0 |
 | The Overwrite folder (`mods.overwrite`) | 6/6 | 6 | 6 | 6 | 0 | 0 | 0 |
@@ -241,8 +241,9 @@ Generated on main by tally from `catalogue/` (docs/TESTING.md, "Feature catalogu
 | The same answers always give the same plan | `mods.fomod.same_answers_same_plan` | tested on all OSes | `crates/nvmod-cli/tests/fomod_interactive.rs::the_same_answers_always_yield_the_same_plan` |
 | A destination that climbs out of the Mod folder is refused | `mods.fomod.destination_escape_refused` | tested on all OSes | `crates/nvmod-cli/tests/fomod_interactive.rs::a_destination_that_climbs_out_of_the_mod_folder_is_refused_and_writes_nothing` |
 | The step-by-step event stream follows its published schema | `mods.fomod.event_stream` | tested on all OSes | `crates/nvmod-api/tests/jobs.rs::the_fomod_stream_gives_the_step_then_the_plan_and_the_events_follow_the_schema` |
-| A step shown only by a flag is skipped or asked about | `mods.fomod.conditional_steps` | tested on all OSes | `crates/nvmod-modinstall/src/fomod.rs::a_step_shown_only_by_a_flag_is_skipped_or_asked_about` |
+| A step shown only by a flag is skipped or asked about | `mods.fomod.conditional_steps` | tested on all OSes | `crates/nvmod-modinstall/src/fomod.rs::a_page_condition_counts_straight_inside_visible_or_wrapped_in_dependencies`, `crates/nvmod-modinstall/src/fomod.rs::a_step_shown_only_by_a_flag_is_skipped_or_asked_about` |
 | FOMOD XML in UTF-16 or with a byte-order mark is read | `mods.fomod.xml_encodings` | tested on all OSes | `crates/nvmod-modinstall/src/fomod.rs::xml_in_utf16_or_with_a_byte_order_mark_is_read` |
+| A caller can have every real choice asked, not only those that cannot be inferred | `mods.fomod.every_choice` | tested on all OSes | `crates/nvmod-api/tests/jobs.rs::every_choice_offers_a_recommended_group_and_installs_what_was_picked`, `crates/nvmod-modinstall/src/fomod.rs::every_choice_asks_a_group_whose_recommended_option_would_settle_it` |
 
 ### Installing a mod (`mods.install`)
 
