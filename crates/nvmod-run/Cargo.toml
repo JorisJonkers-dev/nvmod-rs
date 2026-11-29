@@ -21,6 +21,10 @@ serde_json = { workspace = true }
 [target.'cfg(unix)'.dependencies]
 nix = { version = "0.32.0", default-features = false, features = ["signal"] }
 
+# The process list, to tell the same on Windows (a safe API; `unsafe` stays forbidden).
+[target.'cfg(windows)'.dependencies]
+sysinfo = { version = "0.40.4", default-features = false, features = ["system"] }
+
 [dev-dependencies]
 nvmod-testkit = { workspace = true }
 
