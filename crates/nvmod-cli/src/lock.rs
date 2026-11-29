@@ -32,7 +32,10 @@ fn writes(args: &[String]) -> bool {
             matches!(word(1), Some("install" | "hide" | "unhide" | "forget")) && !has("--dry-run")
         }
         Some("mods") => {
-            matches!(word(1), Some("enable" | "disable" | "reorder")) && !has("--dry-run")
+            matches!(
+                word(1),
+                Some("enable" | "disable" | "reorder" | "separator" | "adopt")
+            ) && !has("--dry-run")
         }
         Some("sort") => has("--apply") && !has("--dry-run"),
         Some("backup") => {

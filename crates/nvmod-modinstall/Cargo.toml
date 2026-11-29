@@ -28,6 +28,7 @@ zip = { version = "9.4.1", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 nvmod-testkit = { workspace = true }
+proptest = { workspace = true }
 sevenz-rust2 = { version = "0.25.0", default-features = false, features = ["compress"] }
 
 [lints]

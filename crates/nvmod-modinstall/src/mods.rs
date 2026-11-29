@@ -25,6 +25,11 @@ pub struct ModRow {
     pub kind: &'static str,
     /// Whether the Mod folder exists (always true for a separator and a foreign entry).
     pub installed: bool,
+    /// The label of the group the entry belongs to: the separator that closes it (the first one below it in the
+    /// file, so with a lower priority), the separator's own label for a separator. Absent for an entry below the
+    /// last separator, which belongs to no group.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
 }
 
 /// What to change.
@@ -107,10 +112,22 @@ pub fn list(instance: &NvmodInstance, profile: &str) -> Vec<ModRow> {
 
 fn rows(instance: &NvmodInstance, list: &Modlist) -> Vec<ModRow> {
     let mods = instance.root.join("mods");
+    let groups = crate::groups::labels(
+        &list
+            .entries
+            .iter()
+            .map(|e| crate::groups::Entry {
+                name: e.name.clone(),
+                state: e.state,
+                boundary: e.kind == EntryKind::Separator && e.state != ModState::Foreign,
+            })
+            .collect::<Vec<_>>(),
+    );
     list.entries
         .iter()
         .enumerate()
-        .map(|(i, e)| ModRow {
+        .zip(groups)
+        .map(|((i, e), group)| ModRow {
             position: i + 1,
             name: e.name.clone(),
             state: match e.state {
@@ -125,6 +142,7 @@ fn rows(instance: &NvmodInstance, list: &Modlist) -> Vec<ModRow> {
             installed: e.state == ModState::Foreign
                 || e.kind == EntryKind::Separator
                 || find_ci(&mods, &e.name).is_some(),
+            group,
         })
         .collect()
 }

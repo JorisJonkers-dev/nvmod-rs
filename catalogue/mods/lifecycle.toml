@@ -60,6 +60,36 @@ title = "Separators in MO2's form"
 status = "implemented"
 
 [[item]]
+id = "groups_by_separator"
+title = "A separator closes its group: the entries above it, back to the previous separator; the rest belong to none"
+status = "implemented"
+
+[[item]]
+id = "separator_move"
+title = "Move a separator with its whole group, as one undoable step that writes nothing when it is already there"
+status = "implemented"
+
+[[item]]
+id = "separator_move_all_profiles"
+title = "Move, rename or remove a separator in every profile that has it, as one undoable step"
+status = "implemented"
+
+[[item]]
+id = "move_mod_between_groups"
+title = "Move a Mod into a group, out of one or into an empty one with one reorder step"
+status = "implemented"
+
+[[item]]
+id = "unlisted_mods"
+title = "List the installed Mods a profile does not list"
+status = "implemented"
+
+[[item]]
+id = "adopt"
+title = "List an installed Mod in a profile, disabled unless asked, as one undoable step"
+status = "implemented"
+
+[[item]]
 id = "categories"
 title = "Categories are set, listed and filtered"
 status = "implemented"
