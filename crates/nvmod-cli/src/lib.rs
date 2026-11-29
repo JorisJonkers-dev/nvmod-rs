@@ -102,6 +102,28 @@ const HELP: &str = "nvmod: install, check and verify the NVSE ecosystem for Fall
                               the life of a Mod folder and of separators (run `nvmod mods remove` for the
                               forms): journaled and undone by `nvmod rollback`; a removed Mod goes to
                               .nvmod/trash; refused while the game or Mod Organizer runs
+  nvmod mods separator add <label> (--top | --bottom | --before <mod> | --after <mod>) --instance <dir>
+                [--profile <name>] [--dry-run] [--json]
+  nvmod mods separator rename <label> <new label> [--all-profiles] --instance <dir> [--profile <name>]
+                [--dry-run] [--json]
+  nvmod mods separator remove <label> [--all-profiles] --instance <dir> [--profile <name>] [--dry-run] [--json]
+  nvmod mods separator move <label> (--top | --bottom | --before <label> | --after <label>) [--all-profiles]
+                --instance <dir> [--profile <name>] [--dry-run] [--json]
+                              a separator closes its group: the entries just above it in modlist.txt (higher
+                              priority), back to the previous separator, belong to it, and the entries below the
+                              last separator belong to none. `move` takes the separator and its whole group to
+                              another place among the groups (--bottom is above the entries that belong to none)
+                              as one journaled step; the order inside the group, the enabled states, the header
+                              and the line ends stay as they were, and a move to where it is writes nothing. The
+                              report names the entries moved and the ones they passed (their priority changes
+                              too). --all-profiles does the same in every other profile that has the separator
+                              (rename and remove: no profile keeps a line whose folder is gone)
+  nvmod mods unlisted --instance <dir> [--profile <name>] [--json]
+  nvmod mods adopt <mod> [--enabled] [--top | --bottom | --before <mod> | --after <mod> | --position <n>]
+                --instance <dir> [--profile <name>] [--dry-run] [--json]
+                              the installed Mods that a profile's modlist.txt does not list (read only), and
+                              one journaled step that lists one of them, disabled unless --enabled, at the
+                              bottom (the lowest priority) unless a place is given; nothing else changes
   nvmod downloads list --instance <dir> [--downloads <dir>] [--unmatched] [--hash] [--json]
   nvmod downloads show <archive> --instance <dir> [--downloads <dir>] [--hash] [--json]
   nvmod downloads install <archive> --instance <dir> [--downloads <dir>] [--profile <name>] [--name <mod name>]

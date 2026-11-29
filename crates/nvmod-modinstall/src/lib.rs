@@ -11,6 +11,7 @@ pub(crate) mod deactivated;
 pub mod extract;
 pub mod fomod;
 pub use nvmod_journal as journal;
+pub(crate) mod groups;
 pub mod lifecycle;
 mod lists;
 pub mod mods;
