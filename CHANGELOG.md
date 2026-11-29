@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.21.0](https://github.com/JorisJonkers-dev/nvmod-rs/compare/v0.20.0...v0.21.0) (2026-11-29)
+
+
+### Features
+
+* **install:** ask every real FOMOD choice, and read the conditions inside visible ([#309](https://github.com/JorisJonkers-dev/nvmod-rs/issues/309)) ([cda8e65](https://github.com/JorisJonkers-dev/nvmod-rs/commit/cda8e6513bfa027e0d70a8201df1fe554e7a50b7))
+* **journal:** list, load, labels, per-profile rollback, prune, restore and redo ([#302](https://github.com/JorisJonkers-dev/nvmod-rs/issues/302)) ([64458dc](https://github.com/JorisJonkers-dev/nvmod-rs/commit/64458dc1c60e2e5b782b2d8f68854aa0428d1d39))
+* **mods:** move a whole group of Mods, list and adopt installed Mods ([#308](https://github.com/JorisJonkers-dev/nvmod-rs/issues/308)) ([11e738d](https://github.com/JorisJonkers-dev/nvmod-rs/commit/11e738d150a2d545acde17b77d66e5e3f8c6dfad))
+
+
+### Bug Fixes
+
+* **run:** tell on Windows when the program that holds the Instance has ended ([#306](https://github.com/JorisJonkers-dev/nvmod-rs/issues/306)) ([3484519](https://github.com/JorisJonkers-dev/nvmod-rs/commit/34845193bbeca917822902ea44433f6bb7b3d75a))
+
 ## [0.20.0](https://github.com/JorisJonkers-dev/nvmod-rs/compare/v0.19.0...v0.20.0) (2026-11-27)
 
 
