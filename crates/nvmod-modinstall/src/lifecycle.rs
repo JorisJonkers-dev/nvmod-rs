@@ -1008,9 +1008,9 @@ impl Ctx<'_> {
         let text = fs::read(self.instance.profile_dir(self.profile).join("modlist.txt"))
             .map_err(|e| ModsError::Refused(format!("modlist.txt: {e}")))?;
         let moved = groups::move_group(&text, &found.name, place)?;
-        if !moved.moved.is_empty() {
+        if !moved.group.is_empty() {
             plan.modlist = Some(moved.bytes);
-            plan.moved = moved.moved;
+            plan.moved = moved.group;
             plan.passed = moved.passed;
             plan.stage = true;
         }
@@ -1020,10 +1020,10 @@ impl Ctx<'_> {
                     return Ok(Other::Absent);
                 }
                 let moved = groups::move_group(bytes, &found.name, place)?;
-                Ok(if moved.moved.is_empty() {
+                Ok(if moved.group.is_empty() {
                     Other::Same
                 } else {
-                    Other::Changed(moved.bytes, moved.moved, moved.passed)
+                    Other::Changed(moved.bytes, moved.group, moved.passed)
                 })
             })?;
         }
@@ -1058,7 +1058,7 @@ impl Ctx<'_> {
         if !self.mods.join(folder).is_dir() {
             return refuse(format!("`{folder}` is not a Mod folder"));
         }
-        plan.name = folder.to_owned();
+        folder.clone_into(&mut plan.name);
         let at = insert_index(&self.doc, place)?;
         let mut lines = self.lines();
         lines.insert(at, format!("{}{folder}", if enabled { '+' } else { '-' }));

@@ -677,7 +677,7 @@ fn adopting_lists_one_mod_disabled_at_the_bottom_unless_told_otherwise() {
     assert_eq!(r["action"], "adopt");
     assert_eq!(s.journals(), journals + 1);
     assert_eq!(s.lines("Default").last().unwrap(), "-Spare");
-    assert!(s.json(&["unlisted"])["mods"].as_array().unwrap().is_empty());
+    assert_eq!(s.json(&["unlisted"])["mods"].as_array().unwrap().len(), 0);
     s.rollback();
     assert_eq!(s.tree(), before);
     // Enabled, into a group, and the Mod wins a file conflict once it is above the others.

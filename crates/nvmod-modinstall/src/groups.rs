@@ -48,29 +48,25 @@ fn split(bytes: &[u8]) -> Vec<Raw<'_>> {
     let mut lines = Vec::new();
     let mut rest = bytes;
     while !rest.is_empty() {
-        match rest.iter().position(|&b| b == b'\n') {
-            Some(at) => {
-                let (line, tail) = rest.split_at(at);
-                rest = &tail[1..];
-                match line.strip_suffix(b"\r") {
-                    Some(content) => lines.push(Raw {
-                        content,
-                        eol: b"\r\n",
-                    }),
-                    None => lines.push(Raw {
-                        content: line,
-                        eol: b"\n",
-                    }),
-                }
-            }
-            None => {
-                lines.push(Raw {
-                    content: rest,
-                    eol: b"",
-                });
-                rest = &[];
-            }
-        }
+        let Some(at) = rest.iter().position(|&b| b == b'\n') else {
+            lines.push(Raw {
+                content: rest,
+                eol: b"",
+            });
+            break;
+        };
+        let (line, tail) = rest.split_at(at);
+        rest = &tail[1..];
+        lines.push(match line.strip_suffix(b"\r") {
+            Some(content) => Raw {
+                content,
+                eol: b"\r\n",
+            },
+            None => Raw {
+                content: line,
+                eol: b"\n",
+            },
+        });
     }
     lines
 }
@@ -221,8 +217,8 @@ pub(crate) fn has_group(bytes: &[u8], name: &str) -> bool {
 pub(crate) struct Moved {
     /// The new bytes (the same bytes when nothing moves).
     pub(crate) bytes: Vec<u8>,
-    /// The entries of the moved group, in file order before the move.
-    pub(crate) moved: Vec<String>,
+    /// The entries of the group, in file order before the move.
+    pub(crate) group: Vec<String>,
     /// The entries of the groups it passed, in file order before the move.
     pub(crate) passed: Vec<String>,
 }
@@ -270,7 +266,7 @@ pub(crate) fn move_group(bytes: &[u8], label: &str, to: &Place) -> Result<Moved,
     if at == from {
         return Ok(Moved {
             bytes: bytes.to_vec(),
-            moved: Vec::new(),
+            group: Vec::new(),
             passed: Vec::new(),
         });
     }
@@ -292,7 +288,7 @@ pub(crate) fn move_group(bytes: &[u8], label: &str, to: &Place) -> Result<Moved,
         .collect();
     Ok(Moved {
         bytes: parsed.render(&entry_order),
-        moved: name_list(&[from]),
+        group: name_list(&[from]),
         passed: name_list(&passed_blocks),
     })
 }
@@ -390,7 +386,7 @@ mod tests {
                 "+Loose"
             ]
         );
-        assert_eq!(m.moved, ["C", "Two_separator"]);
+        assert_eq!(m.group, ["C", "Two_separator"]);
         assert_eq!(m.passed, ["A", "B", "One_separator"]);
         let back = move_group(&m.bytes, "Two", &Place::After("One".into())).unwrap();
         assert_eq!(back.bytes, LIST);
@@ -450,7 +446,7 @@ mod tests {
         ] {
             let m = move_group(LIST, label, &place).unwrap();
             assert_eq!(m.bytes, LIST);
-            assert!(m.moved.is_empty() && m.passed.is_empty());
+            assert!(m.group.is_empty() && m.passed.is_empty());
         }
     }
 
@@ -513,7 +509,7 @@ mod tests {
     fn no_separator_or_an_empty_file_has_no_groups() {
         assert!(move_group(b"+A\r\n+B\r\n", "A", &Place::Top).is_err());
         assert!(move_group(b"", "A", &Place::Top).is_err());
-        assert!(Parsed::parse(b"").blocks().0.is_empty());
+        assert_eq!(Parsed::parse(b"").blocks().0.len(), 0);
         let p = Parsed::parse(b"+A\r\n");
         assert_eq!(p.group_labels(), [None]);
     }
@@ -526,7 +522,7 @@ mod tests {
             lines(&m.bytes),
             ["-F_separator", "+A", "-G_separator", "-E_separator"]
         );
-        assert_eq!(m.moved, ["E_separator"]);
+        assert_eq!(m.group, ["E_separator"]);
     }
 
     #[test]
@@ -567,7 +563,8 @@ mod tests {
                     let end = ["\r\n", "\n", "\r\n"][usize::from(*eol)];
                     format!("{body}{end}")
                 })
-                .collect::<String>()
+                .collect::<Vec<String>>()
+                .concat()
                 .into_bytes()
         })
     }
@@ -602,7 +599,7 @@ mod tests {
             prop_assert_eq!(before, after);
             let q = Parsed::parse(&m.bytes);
             prop_assert_eq!(q.entries.len(), p.entries.len());
-            let ends = |b: &[u8]| b.iter().enumerate().filter(|(_, c)| **c == b'\n').map(|(i, _)| i).count();
+            let ends = |b: &[u8]| b.iter().enumerate().filter(|(_, c)| **c == b'\n').count();
             prop_assert_eq!(ends(&m.bytes), ends(&list));
             // Move back: put the group between the groups it came from.
             let (old_blocks, _) = p.blocks();
