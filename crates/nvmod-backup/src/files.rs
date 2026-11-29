@@ -331,8 +331,6 @@ mod tests {
         assert_eq!(game_running(dir.path()), None);
     }
 
-    // On Windows `pid_alive` answers true for every pid, so a dead holder cannot be told apart there.
-    #[cfg(unix)]
     #[test]
     fn a_lock_of_a_process_that_has_ended_does_not_count() {
         let dir = nvmod_testkit::TempDir::new("gr-dead");

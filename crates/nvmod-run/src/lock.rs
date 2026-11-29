@@ -64,11 +64,12 @@ fn now() -> u64 {
 /// Whether the process `pid` is running. On Linux this reads `/proc`, and a zombie counts as gone. On macOS and
 /// the other Unix systems it asks the kernel with signal 0 (`kill(pid, 0)`): a process that does not exist is gone,
 /// one that exists is running, even when it belongs to another user or is a zombie that its parent has not reaped
-/// yet. Elsewhere (Windows) it answers `true`, so a lock is never taken over by guesswork (delete `.nvmod/lock` by
-/// hand there). On Unix, pid 0 and pids above `i32::MAX` are never a running process.
+/// yet. On Windows it looks for the pid in the system's process list, which names every process, also one this user
+/// may not open. When that list cannot be read it answers `true`, as it does on any other system, so a lock is never
+/// taken over by guesswork. Pid 0 is never a program that was started; on Unix, neither is a pid above `i32::MAX`.
 #[must_use]
 pub fn pid_alive(pid: u32) -> bool {
-    if cfg!(unix) && (pid == 0 || i32::try_from(pid).is_err()) {
+    if pid == 0 || (cfg!(unix) && i32::try_from(pid).is_err()) {
         return false;
     }
     if cfg!(target_os = "linux") {
@@ -99,9 +100,34 @@ fn signal_alive(pid: u32) -> bool {
     !matches!(kill(Pid::from_raw(raw), None), Err(Errno::ESRCH))
 }
 
-#[cfg(not(unix))]
+/// The process list. This process is looked for too: a list without it could not be read, and says nothing.
+#[cfg(windows)]
+fn signal_alive(pid: u32) -> bool {
+    use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
+    let (asked, me) = (Pid::from_u32(pid), Pid::from_u32(std::process::id()));
+    let Ok(mut system) = System::new() else {
+        return true;
+    };
+    system.refresh_processes_specifics(
+        ProcessesToUpdate::Some(&[asked, me]),
+        true,
+        ProcessRefreshKind::nothing(),
+    );
+    listed_alive(
+        system.process(asked).is_some(),
+        system.process(me).is_some(),
+    )
+}
+
+#[cfg(not(any(unix, windows)))]
 fn signal_alive(_: u32) -> bool {
     true
+}
+
+/// What a process list says about a pid, from whether it holds the pid and whether it holds this process.
+#[cfg(any(windows, test))]
+fn listed_alive(asked: bool, me: bool) -> bool {
+    asked || !me
 }
 
 /// A held lock. Dropping it removes the file unless the lock was handed to another process.
@@ -341,9 +367,7 @@ mod tests {
         assert!(InstanceLock::acquire(dir.path(), "run x").is_ok());
     }
 
-    // Linux and the other Unix systems can tell that a pid is gone (pid_alive); Windows cannot.
     #[test]
-    #[cfg(unix)]
     fn a_dead_pid_is_taken_over() {
         let dir = TempDir::new("lock-dead");
         fs::create_dir_all(dir.path().join(".nvmod")).unwrap();
@@ -358,25 +382,16 @@ mod tests {
         assert_eq!(InstanceLock::read(dir.path()).unwrap().command, "stage");
     }
 
-    // On Windows a pid cannot be told dead, so the lock is kept rather than taken over by guesswork.
+    // A list that could not be read lacks this process too: the lock is kept rather than taken over by guesswork.
     #[test]
-    #[cfg(not(unix))]
-    fn elsewhere_a_lock_is_never_taken_over() {
-        let dir = TempDir::new("lock-kept");
-        fs::create_dir_all(dir.path().join(".nvmod")).unwrap();
-        fs::write(
-            dir.path().join(LOCK_FILE),
-            r#"{"pid":4294967290,"started":1,"command":"run gone"}"#,
-        )
-        .unwrap();
-        assert!(matches!(
-            InstanceLock::acquire(dir.path(), "stage"),
-            Err(LockError::Held(h)) if h.command == "run gone"
-        ));
+    fn a_process_list_that_lacks_this_process_never_says_a_pid_is_gone() {
+        assert!(listed_alive(true, true));
+        assert!(!listed_alive(false, true));
+        assert!(listed_alive(false, false));
+        assert!(listed_alive(true, false));
     }
 
     #[test]
-    #[cfg(unix)]
     fn this_process_is_alive_and_impossible_pids_are_not() {
         assert!(pid_alive(std::process::id()));
         assert!(!pid_alive(0));
