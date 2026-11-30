@@ -39,8 +39,8 @@ pub struct PruneReport {
     pub removed: Vec<String>,
 }
 
-/// Remove the snapshots of `profile` that `config` does not keep. MO2's own backups and a snapshot whose time
-/// cannot be told are never removed.
+/// Remove the snapshots of `profile` that `config` does not keep. MO2's own backups, a snapshot whose time cannot
+/// be told and a pinned snapshot are never removed; a pinned one does not use up one of the newest `keep_newest`.
 ///
 /// # Errors
 /// `Failed` when a snapshot folder cannot be removed.
@@ -51,10 +51,14 @@ pub fn prune(
     now: i64,
     dry_run: bool,
 ) -> Result<PruneReport, Error> {
-    let all: Vec<(String, i64)> = list(instance, profile)
+    let listed: Vec<crate::Snapshot> = list(instance, profile)
         .into_iter()
         .filter(|s| s.source == "nvmod" && s.created_unix != 0)
-        .map(|s| (s.id, s.created_unix))
+        .collect();
+    let all: Vec<(String, i64)> = listed
+        .iter()
+        .filter(|s| !s.pinned)
+        .map(|s| (s.id.clone(), s.created_unix))
         .collect();
     let keep = select_keep(&all, config, now);
     let mut report = PruneReport {
@@ -62,15 +66,15 @@ pub fn prune(
         kept: Vec::new(),
         removed: Vec::new(),
     };
-    for (id, _) in &all {
-        if keep.contains(id) {
-            report.kept.push(id.clone());
+    for snapshot in &listed {
+        if snapshot.pinned || keep.contains(&snapshot.id) {
+            report.kept.push(snapshot.id.clone());
         } else {
             if !dry_run {
-                let dir = backups_dir(instance, profile).join(id);
+                let dir = backups_dir(instance, profile).join(&snapshot.id);
                 fs::remove_dir_all(&dir).map_err(|e| Error::Failed(crate::io(&dir, &e)))?;
             }
-            report.removed.push(id.clone());
+            report.removed.push(snapshot.id.clone());
         }
     }
     Ok(report)

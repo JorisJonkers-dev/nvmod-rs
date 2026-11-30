@@ -40,6 +40,11 @@ title = "prune keeps the newest and one per day"
 status = "implemented"
 
 [[item]]
+id = "pinned"
+title = "A pinned snapshot survives prune and is removed only after it is unpinned"
+status = "implemented"
+
+[[item]]
 id = "mo2_backups"
 title = "Mod Organizer's own timestamped backups are listed and restorable"
 status = "implemented"

@@ -957,6 +957,79 @@ fn backup_prune_removes_old_ones_by_keep_count() {
 }
 
 #[test]
+fn a_pinned_snapshot_survives_prune_and_is_removed_only_after_it_is_unpinned() {
+    covers(&[ids::safety::backup::PINNED]);
+    let s = Scratch::new();
+    let mut oldest = String::new();
+    for k in (0..40).rev() {
+        let made = nvmod_api::backup::create(
+            &CreateRequest {
+                instance: s.root(),
+                profile: None,
+                with_saves: false,
+                now: Some(T0 - i64::from(k) * 12 * 3600),
+            },
+            &mut NoProgress,
+            &CancelToken::new(),
+        )
+        .expect("creates")
+        .done()
+        .expect("not cancelled");
+        if k == 39 {
+            oldest = made.snapshot.id;
+        }
+    }
+    let instance = NvmodInstance::open_read_only(&s.root()).expect("opens");
+    let profile = nvmod_instance_profile(&instance);
+    assert!(nvmod_backup::pin(&instance, &profile, "no-such-snapshot").is_err());
+    nvmod_backup::pin(&instance, &profile, &oldest).expect("pins");
+    nvmod_backup::pin(&instance, &profile, &oldest).expect("pinning twice is fine");
+    let prune = |dry_run| {
+        nvmod_api::backup::prune(
+            &PruneRequest {
+                instance: s.root(),
+                profile: None,
+                keep: Some(5),
+                days: Some(14),
+                dry_run,
+                now: Some(T0),
+            },
+            &mut NoProgress,
+            &CancelToken::new(),
+        )
+        .expect("prunes")
+        .done()
+        .expect("not cancelled")
+    };
+    let pruned = prune(false);
+    assert_eq!(pruned.removed.len(), 23, "the pinned one is not removed");
+    assert!(pruned.kept.contains(&oldest));
+    let listed = nvmod_backup::list(&instance, &profile);
+    let pinned: Vec<&str> = listed
+        .iter()
+        .filter(|snap| snap.pinned)
+        .map(|snap| snap.id.as_str())
+        .collect();
+    assert_eq!(pinned, [oldest.as_str()]);
+    assert!(
+        nvmod_backup::remove(&instance, &profile, &oldest).is_err(),
+        "a pinned snapshot is not removed by hand either"
+    );
+    nvmod_backup::unpin(&instance, &profile, &oldest).expect("unpins");
+    assert!(!nvmod_backup::pinned(&instance, &profile).contains(&oldest));
+    assert_eq!(prune(false).removed, [oldest.clone()], "now it is just old");
+    assert!(
+        nvmod_backup::remove(&instance, &profile, "../escape").is_err(),
+        "an id never leaves the profile's folder"
+    );
+}
+
+/// The only profile of the scratch Instance.
+fn nvmod_instance_profile(instance: &NvmodInstance) -> String {
+    instance.profiles().into_iter().next().expect("a profile")
+}
+
+#[test]
 fn backup_restore_brings_back_a_changed_file() {
     let s = Scratch::new();
     let created = nvmod_api::backup::create(
