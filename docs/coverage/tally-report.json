@@ -4,12 +4,12 @@
   "repo": "nvmod-rs",
   "results": true,
   "totals": {
-    "total": 299,
+    "total": 300,
     "missing": 0,
-    "implemented": 299,
-    "tagged": 298,
-    "passing": 298,
-    "covered": 265,
+    "implemented": 300,
+    "tagged": 299,
+    "passing": 299,
+    "covered": 266,
     "gated": 1,
     "not_applicable": 2,
     "deferred": 2
@@ -17,12 +17,12 @@
   "headline": {
     "title": "All areas",
     "counts": {
-      "total": 299,
+      "total": 300,
       "missing": 0,
-      "implemented": 299,
-      "tagged": 298,
-      "passing": 298,
-      "covered": 265,
+      "implemented": 300,
+      "tagged": 299,
+      "passing": 299,
+      "covered": 266,
       "gated": 1,
       "not_applicable": 2,
       "deferred": 2
@@ -3631,12 +3631,12 @@
       "id": "safety",
       "title": "Backups, saves and import",
       "counts": {
-        "total": 27,
+        "total": 28,
         "missing": 0,
-        "implemented": 27,
-        "tagged": 27,
-        "passing": 27,
-        "covered": 23,
+        "implemented": 28,
+        "tagged": 28,
+        "passing": 28,
+        "covered": 24,
         "gated": 0,
         "not_applicable": 0,
         "deferred": 0
@@ -3647,12 +3647,12 @@
           "title": "Profile backups",
           "origin": "ours",
           "counts": {
-            "total": 8,
+            "total": 9,
             "missing": 0,
-            "implemented": 8,
-            "tagged": 8,
-            "passing": 8,
-            "covered": 8,
+            "implemented": 9,
+            "tagged": 9,
+            "passing": 9,
+            "covered": 9,
             "gated": 0,
             "not_applicable": 0,
             "deferred": 0
@@ -3750,6 +3750,20 @@
               "tests": [
                 "crates/nvmod-backup/src/retention.rs::forty_snapshots_keep_the_newest_five_and_one_per_day_for_fourteen_days",
                 "crates/nvmod-cli/tests/backup.rs::prune_keeps_the_newest_and_one_per_day"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "safety.backup.pinned",
+              "title": "A pinned snapshot survives prune and is removed only after it is unpinned",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-api/tests/jobs.rs::a_pinned_snapshot_survives_prune_and_is_removed_only_after_it_is_unpinned"
               ],
               "platforms": {
                 "linux": true,

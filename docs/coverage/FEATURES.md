@@ -4,7 +4,7 @@ Generated on main by tally from `catalogue/` (docs/TESTING.md, "Feature catalogu
 
 | | Built | Has a test | Tested on some OSes | Tested on all OSes | Not built yet | Needs the game to test | Not needed |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Total** | 299/299 | 298 | 298 | 265 | 0 | 1 | 4 |
+| **Total** | 300/300 | 299 | 299 | 266 | 0 | 1 | 4 |
 | **Library and command line** | 21/21 | 21 | 21 | 19 | 0 | 0 | 1 |
 | The nvmod command (`api.cli`) | 11/11 | 11 | 11 | 9 | 0 | 0 | 1 |
 | The nvmod-api jobs (`api.jobs`) | 10/10 | 10 | 10 | 10 | 0 | 0 | 0 |
@@ -34,8 +34,8 @@ Generated on main by tally from `catalogue/` (docs/TESTING.md, "Feature catalogu
 | Starting the game and other programs (`run.launch`) | 11/11 | 10 | 10 | 1 | 0 | 1 | 0 |
 | Placing a Profile in the game's prefix (`run.prefix`) | 10/10 | 10 | 10 | 10 | 0 | 0 | 0 |
 | Programs registry (`run.registry`) | 3/3 | 3 | 3 | 1 | 0 | 0 | 0 |
-| **Backups, saves and import** | 27/27 | 27 | 27 | 23 | 0 | 0 | 0 |
-| Profile backups (`safety.backup`) | 8/8 | 8 | 8 | 8 | 0 | 0 | 0 |
+| **Backups, saves and import** | 28/28 | 28 | 28 | 24 | 0 | 0 | 0 |
+| Profile backups (`safety.backup`) | 9/9 | 9 | 9 | 9 | 0 | 0 | 0 |
 | Importing from Mod Organizer 2 (`safety.import`) | 7/7 | 7 | 7 | 6 | 0 | 0 | 0 |
 | Saves (`safety.saves`) | 7/7 | 7 | 7 | 7 | 0 | 0 | 0 |
 | Undo and interruption (`safety.undo`) | 5/5 | 5 | 5 | 2 | 0 | 0 | 0 |
@@ -389,6 +389,7 @@ Generated on main by tally from `catalogue/` (docs/TESTING.md, "Feature catalogu
 | A restore is refused while a run of the Instance is alive | `safety.backup.refused_while_running` | tested on all OSes | `crates/nvmod-cli/tests/backup.rs::restore_refuses_while_a_run_of_the_instance_is_alive_and_ignores_other_games` |
 | An automatic snapshot is taken when the last one is older than the interval | `safety.backup.automatic_snapshot` | tested on all OSes | `crates/nvmod-cli/tests/backup.rs::the_automatic_snapshot_is_taken_when_the_last_one_is_older_than_the_interval` |
 | prune keeps the newest and one per day | `safety.backup.retention` | tested on all OSes | `crates/nvmod-backup/src/retention.rs::forty_snapshots_keep_the_newest_five_and_one_per_day_for_fourteen_days`, `crates/nvmod-cli/tests/backup.rs::prune_keeps_the_newest_and_one_per_day` |
+| A pinned snapshot survives prune and is removed only after it is unpinned | `safety.backup.pinned` | tested on all OSes | `crates/nvmod-api/tests/jobs.rs::a_pinned_snapshot_survives_prune_and_is_removed_only_after_it_is_unpinned` |
 | Mod Organizer's own timestamped backups are listed and restorable | `safety.backup.mo2_backups` | tested on all OSes | `crates/nvmod-cli/tests/backup.rs::mo2s_own_timestamped_backups_are_listed_and_restorable` |
 
 ### Importing from Mod Organizer 2 (`safety.import`)
