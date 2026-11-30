@@ -50,7 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           archive="packages/nvmod-$VERSION-x86_64-linux.tar.zst"
-          echo "Would push: ghcr.io/jorisjonkers-dev/nvmod-rs:${VERSION}-x86_64-linux"
+          echo "Would push: ghcr.io/jorisjonkers-dev/nvmod-rs:${VERSION}-x86_64-unknown-linux-gnu"
           echo "Archive SHA-256: $(sha256sum "$archive" | awk '{print $1}')"
 
   # The macOS release archive as release-assets.yml builds it: arm64 and x86_64 on two runners in parallel (x86_64
