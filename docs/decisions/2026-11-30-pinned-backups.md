@@ -7,6 +7,9 @@
   does not use up one of the newest `keep_newest`; `list` marks it (`pinned`). `remove` refuses a pinned snapshot.
   `pin` refuses an id that is not one of nvmod's own snapshots. The file is per profile (it moves with the profile's
   backup folder) and is written through a temporary file and a rename.
+- **Output:** `nvmod backup list --json` rows (and `nvmod_api::backup::ListOutput`) gain one additive field,
+  `pinned` (bool, `false` unless pinned). Readers that ignore unknown fields are unaffected; the golden file
+  `crates/nvmod-cli/tests/golden/backup-list.json` is updated.
 - **Why:** reusing create, verify and restore keeps one safety path (restore verifies, snapshots the present state and
   rolls back on failure). A second store would copy that logic; the Toolbox's own state file is lost when the Instance is
   copied. The file is next to the snapshots so `nvmod backup list` and a copied Instance agree.
