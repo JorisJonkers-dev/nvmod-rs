@@ -9,6 +9,7 @@
 
 pub mod clock;
 mod files;
+mod pins;
 mod restore;
 mod retention;
 
@@ -18,6 +19,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub use files::{game_running, process_running, tracked};
+pub use pins::{PINS_FILE, PINS_SCHEMA, pin, pinned, remove, unpin};
 pub use restore::{RestoreReport, restore};
 pub use retention::{PruneReport, prune, select_keep};
 
@@ -117,6 +119,8 @@ pub struct Snapshot {
     pub with_saves: bool,
     /// Set when the manifest cannot be read.
     pub problem: Option<String>,
+    /// Pinned: `prune` keeps it (a saved version or a known-stable setup depends on it).
+    pub pinned: bool,
 }
 
 pub(crate) fn backups_dir(instance: &NvmodInstance, profile: &str) -> PathBuf {
@@ -245,6 +249,7 @@ pub fn verify(instance: &NvmodInstance, profile: &str, id: &str) -> Result<Manif
 /// folder (`<list>.txt.<yyyy_MM_dd_hh_mm_ss>`, read as UTC).
 #[must_use]
 pub fn list(instance: &NvmodInstance, profile: &str) -> Vec<Snapshot> {
+    let pins = pinned(instance, profile);
     let mut out = Vec::new();
     for entry in fs::read_dir(backups_dir(instance, profile))
         .into_iter()
@@ -256,6 +261,7 @@ pub fn list(instance: &NvmodInstance, profile: &str) -> Vec<Snapshot> {
             continue;
         }
         let guess = clock::parse_utc(&id).unwrap_or(0);
+        let is_pinned = pins.contains(&id);
         out.push(match read_manifest(&entry.path()) {
             Ok(m) => Snapshot {
                 id,
@@ -266,6 +272,7 @@ pub fn list(instance: &NvmodInstance, profile: &str) -> Vec<Snapshot> {
                 bytes: m.files.iter().map(|f| f.size).sum(),
                 with_saves: m.with_saves,
                 problem: None,
+                pinned: is_pinned,
             },
             Err(Error::Corrupt(why) | Error::Refused(why) | Error::Failed(why)) => Snapshot {
                 created: clock::format_utc(guess),
@@ -276,6 +283,7 @@ pub fn list(instance: &NvmodInstance, profile: &str) -> Vec<Snapshot> {
                 bytes: 0,
                 with_saves: false,
                 problem: Some(why),
+                pinned: is_pinned,
             },
         });
     }

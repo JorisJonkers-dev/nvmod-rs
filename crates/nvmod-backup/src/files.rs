@@ -189,6 +189,7 @@ pub(crate) fn mo2_backups(profile_dir: &Path) -> Vec<Snapshot> {
                 bytes,
                 with_saves: false,
                 problem: None,
+                pinned: false,
             })
         })
         .collect()
