@@ -36,17 +36,17 @@ assets (the index's date becomes that day's); the OCI packages and the Toolbox n
 
 ## Packages
 
-A published release also pushes the two archives as OCI packages on ghcr.io:
-`ghcr.io/jorisjonkers-dev/nvmod-rs:<version>-x86_64-linux` and `...:<version>-x86_64-windows`. Both archives are
-checked before anything is pushed, each pushed digest gets a build provenance attestation stored in the registry, and
-the job then pulls every digest anonymously and compares its SHA-256, so a package that is not public fails the
+A published release also pushes its three archives as OCI packages on ghcr.io, one tag per target triple:
+`ghcr.io/jorisjonkers-dev/nvmod-rs:<version>-x86_64-unknown-linux-gnu`, `...:<version>-x86_64-pc-windows-msvc` and
+`...:<version>-universal-apple-darwin`. The three archives are checked before anything is pushed, each pushed digest gets a build
+provenance attestation stored in the registry, and the job then pulls every digest anonymously and compares its SHA-256, so a package that is not public fails the
 release. The package names, digests and SHA-256 sums are added to the release notes. For the first push of a new
 package, which ghcr.io creates private, set the repository variable `NVMOD_FIRST_PACKAGE_PUSH` to `true` (it skips only
 the anonymous pull), make the package public, then remove the variable. A pull request that changes the packaging runs
 `Packages dry run`, which builds the Linux archive and prints what would be pushed.
 
 ```sh
-gh attestation verify oci://ghcr.io/jorisjonkers-dev/nvmod-rs:<version>-x86_64-linux --repo JorisJonkers-dev/nvmod-rs
+gh attestation verify oci://ghcr.io/jorisjonkers-dev/nvmod-rs:<version>-x86_64-unknown-linux-gnu --repo JorisJonkers-dev/nvmod-rs
 ```
 
 ## Verify

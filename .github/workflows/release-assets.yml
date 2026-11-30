@@ -320,10 +320,11 @@ jobs:
           path: dist/
           retention-days: 7
 
-  # The archives of the release as OCI packages on ghcr.io, as the Toolbox's packages ADR decides:
-  # ghcr.io/jorisjonkers-dev/nvmod-rs:<version>-<target>. Only for a published release, never for a dry run.
-  # Both archives are checked before anything is pushed. Each pushed digest is attested in the registry; the job then
-  # pulls every digest anonymously and compares its SHA-256, so a package that is not public fails the release.
+  # The archives of the release as OCI packages on ghcr.io, one per target triple (ADR-0017 of rauls-trusty-toolbox):
+  # ghcr.io/jorisjonkers-dev/nvmod-rs:<version>-<triple>, for x86_64-unknown-linux-gnu, x86_64-pc-windows-msvc and
+  # universal-apple-darwin. Only for a published release, never for a dry run. All three archives are checked before
+  # anything is pushed. Each pushed digest is attested in the registry; the job then pulls every digest anonymously and
+  # compares its SHA-256, so a package that is not public fails the release.
   # The repository variable NVMOD_FIRST_PACKAGE_PUSH=true skips only that pull, for the first push of a new package
   # (ghcr.io creates it private; make it public, then remove the variable).
   packages:
@@ -345,7 +346,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: dist-{linux,windows}
+          pattern: dist-{linux,windows,macos}
           merge-multiple: true
           path: dist
       - name: Install oras
@@ -365,9 +366,11 @@ jobs:
           set -euo pipefail
           VERSION="${TAG#v}"
           mkdir -p "$OUT"
-          cp "dist/nvmod-$VERSION-x86_64-linux.tar.zst" "dist/nvmod-$VERSION-x86_64-windows.zip" "$OUT/"
+          cp "dist/nvmod-$VERSION-x86_64-linux.tar.zst" "dist/nvmod-$VERSION-x86_64-windows.zip" \
+            "dist/nvmod-$VERSION-universal-macos.tar.zst" "$OUT/"
           zstd -t "$OUT/nvmod-$VERSION-x86_64-linux.tar.zst"
           unzip -t "$OUT/nvmod-$VERSION-x86_64-windows.zip" >/dev/null
+          zstd -t "$OUT/nvmod-$VERSION-universal-macos.tar.zst"
           ls -l "$OUT"
       - name: Push packages
         id: push
@@ -378,22 +381,25 @@ jobs:
           set -euo pipefail
           VERSION="${TAG#v}"
           echo "$GH_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # push_one <key> <target triple> <archive>: the key names the digest and SHA-256 files in $OUT.
           push_one() {
-            local target="$1" archive="$2"
-            local ref="ghcr.io/jorisjonkers-dev/nvmod-rs:${VERSION}-x86_64-${target}"
+            local key="$1" triple="$2" archive="$3"
+            local ref="ghcr.io/jorisjonkers-dev/nvmod-rs:${VERSION}-${triple}"
             (cd "$OUT" && oras push "$ref" "$(basename "$archive")" \
               --annotation "org.opencontainers.image.source=https://github.com/${REPO}" \
               --annotation "org.opencontainers.image.revision=${GITHUB_SHA}" \
               --annotation "org.opencontainers.image.licenses=GPL-3.0-only")
-            oras resolve "$ref" | tr -d '\n' >"$OUT/${target}.digest"
-            sha256sum "$archive" | awk '{print $1}' >"$OUT/${target}.sha256"
-            echo "pushed $ref $(cat "$OUT/${target}.digest")"
+            oras resolve "$ref" | tr -d '\n' >"$OUT/${key}.digest"
+            sha256sum "$archive" | awk '{print $1}' >"$OUT/${key}.sha256"
+            echo "pushed $ref $(cat "$OUT/${key}.digest")"
           }
-          push_one linux "$OUT/nvmod-$VERSION-x86_64-linux.tar.zst"
-          push_one windows "$OUT/nvmod-$VERSION-x86_64-windows.zip"
+          push_one linux x86_64-unknown-linux-gnu "$OUT/nvmod-$VERSION-x86_64-linux.tar.zst"
+          push_one windows x86_64-pc-windows-msvc "$OUT/nvmod-$VERSION-x86_64-windows.zip"
+          push_one macos universal-apple-darwin "$OUT/nvmod-$VERSION-universal-macos.tar.zst"
           {
             echo "digest_linux=$(cat "$OUT/linux.digest")"
             echo "digest_windows=$(cat "$OUT/windows.digest")"
+            echo "digest_macos=$(cat "$OUT/macos.digest")"
           } >>"$GITHUB_OUTPUT"
       - name: Attest the Linux package
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -407,6 +413,12 @@ jobs:
           subject-name: ghcr.io/jorisjonkers-dev/nvmod-rs
           subject-digest: ${{ steps.push.outputs.digest_windows }}
           push-to-registry: true
+      - name: Attest the macOS package
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/jorisjonkers-dev/nvmod-rs
+          subject-digest: ${{ steps.push.outputs.digest_macos }}
+          push-to-registry: true
       # The attestations above are pushed with the login of the push step; the pull below is anonymous.
       - name: Log out of the registry
         run: oras logout ghcr.io
@@ -416,19 +428,20 @@ jobs:
           set -euo pipefail
           VERSION="${TAG#v}"
           check() {
-            local target="$1" archive="$2"
+            local key="$1" archive="$2"
             local digest sha pulled
-            digest="$(cat "$OUT/${target}.digest")"
-            sha="$(cat "$OUT/${target}.sha256")"
-            rm -rf "$OUT/pull-${target}"
-            mkdir -p "$OUT/pull-${target}"
-            oras pull "ghcr.io/jorisjonkers-dev/nvmod-rs@${digest}" -o "$OUT/pull-${target}"
-            pulled="$(sha256sum "$OUT/pull-${target}/$(basename "$archive")" | awk '{print $1}')"
-            echo "$target: pulled $pulled (expected $sha)"
+            digest="$(cat "$OUT/${key}.digest")"
+            sha="$(cat "$OUT/${key}.sha256")"
+            rm -rf "$OUT/pull-${key}"
+            mkdir -p "$OUT/pull-${key}"
+            oras pull "ghcr.io/jorisjonkers-dev/nvmod-rs@${digest}" -o "$OUT/pull-${key}"
+            pulled="$(sha256sum "$OUT/pull-${key}/$(basename "$archive")" | awk '{print $1}')"
+            echo "$key: pulled $pulled (expected $sha)"
             test "$pulled" = "$sha"
           }
-          check linux "nvmod-$VERSION-x86_64-linux.tar.zst"
-          check windows "nvmod-$VERSION-x86_64-windows.zip"
+          check linux "$OUT/nvmod-$VERSION-x86_64-linux.tar.zst"
+          check windows "$OUT/nvmod-$VERSION-x86_64-windows.zip"
+          check macos "$OUT/nvmod-$VERSION-universal-macos.tar.zst"
       - name: Record the package references
         run: |
           set -euo pipefail
@@ -439,8 +452,10 @@ jobs:
             echo
             echo "| Name | Tag | Digest | Archive SHA-256 |"
             echo "| --- | --- | --- | --- |"
-            for target in linux windows; do
-              echo "| ghcr.io/jorisjonkers-dev/nvmod-rs | ${VERSION}-x86_64-${target} | $(cat "$OUT/${target}.digest") | $(cat "$OUT/${target}.sha256") |"
+            for pair in linux:x86_64-unknown-linux-gnu windows:x86_64-pc-windows-msvc macos:universal-apple-darwin; do
+              key="${pair%%:*}"
+              triple="${pair#*:}"
+              echo "| ghcr.io/jorisjonkers-dev/nvmod-rs | ${VERSION}-${triple} | $(cat "$OUT/${key}.digest") | $(cat "$OUT/${key}.sha256") |"
             done
           } >"$summary"
           cat "$summary" >>"$GITHUB_STEP_SUMMARY"
