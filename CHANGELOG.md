@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/JorisJonkers-dev/nvmod-rs/compare/v0.21.0...v0.22.0) (2026-11-30)
+
+
+### Features
+
+* **backup:** pinned snapshots survive prune ([#312](https://github.com/JorisJonkers-dev/nvmod-rs/issues/312)) ([ffe2d90](https://github.com/JorisJonkers-dev/nvmod-rs/commit/ffe2d90ff6ae224b1ba53752c2ceaa75a204de55))
+
 ## [0.21.0](https://github.com/JorisJonkers-dev/nvmod-rs/compare/v0.20.0...v0.21.0) (2026-11-29)
 
 
