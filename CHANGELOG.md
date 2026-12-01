@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.1](https://github.com/JorisJonkers-dev/nvmod-rs/compare/v0.22.0...v0.22.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **deps:** update jorisjonkers-dev cargo git dependencies to v0.11.1 ([#317](https://github.com/JorisJonkers-dev/nvmod-rs/issues/317)) ([332b15a](https://github.com/JorisJonkers-dev/nvmod-rs/commit/332b15afd0e44bd88d55da8cff143a8169a77648))
+
 ## [0.22.0](https://github.com/JorisJonkers-dev/nvmod-rs/compare/v0.21.0...v0.22.0) (2026-11-30)
 
 
