@@ -42,16 +42,16 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: JorisJonkers-dev/github-workflows/.github/workflows/repository-hygiene-guard.yml@44af6285162c11ae9e9ed0cba70ad1507886b347 # v0.51.2
+    uses: JorisJonkers-dev/github-workflows/.github/workflows/repository-hygiene-guard.yml@56598a9e4b6f2f184570c56f0b324e8ec2a4cd80 # v0.52.0
 
   pr-title:
     name: PR title
     if: ${{ github.event_name == 'pull_request' }}
-    uses: JorisJonkers-dev/github-workflows/.github/workflows/pr-title-check.yml@44af6285162c11ae9e9ed0cba70ad1507886b347 # v0.51.2
+    uses: JorisJonkers-dev/github-workflows/.github/workflows/pr-title-check.yml@56598a9e4b6f2f184570c56f0b324e8ec2a4cd80 # v0.52.0
 
   quarantine:
     name: Quarantine
-    uses: JorisJonkers-dev/github-workflows/.github/workflows/quarantine-check.yml@44af6285162c11ae9e9ed0cba70ad1507886b347 # v0.51.2
+    uses: JorisJonkers-dev/github-workflows/.github/workflows/quarantine-check.yml@56598a9e4b6f2f184570c56f0b324e8ec2a4cd80 # v0.52.0
 
   # Windows and macOS minutes cost 2x and 10x Linux minutes, so a pull request runs them only when it can matter:
   # it touches platform-specific code or the build setup, or it carries the label `ci:all-os`. A push to main
