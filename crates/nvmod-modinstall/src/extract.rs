@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Extraction of an archive into a scratch folder. Zip, tar, compressed tar (gzip, xz, bzip2, zstd) and 7z are read
-//! in process; any other format (rar, for one) is refused with a message that says to unpack it and install the
-//! folder. Nothing is run as a process.
+//! Extraction of an archive into a scratch folder. Zip, tar, compressed tar (gzip, xz, bzip2, zstd), 7z and rar
+//! (RAR4 and RAR5, through the pure-Rust `rars` crate) are read in process; any other format is refused with a
+//! message that says to unpack it and install the folder. Nothing is run as a process.
 //!
 //! Nothing leaves the destination, and the work is bounded. A path that is absolute or climbs out with `..`, a
 //! symbolic link, a hard link, a device or any other special entry, two entries that differ only in letter case,
@@ -14,7 +14,7 @@
 //! An archive found inside an archive is never opened: it is written as an ordinary file (counted against the
 //! byte, ratio and time limits), so nesting depth is zero by construction and a nested bomb stays packed.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fs;
 use std::io::{self, Read, Write};
@@ -130,6 +130,12 @@ const CHUNK: usize = 64 * 1024;
 
 /// Decoder dictionary memory allowed for a 7z archive, in KiB (512 MiB).
 const SEVENZ_MEMORY_LIMIT_KB: usize = 512 * 1024;
+/// Decoder memory allowed for a rar archive (the RAR5 dictionary and the decoder's workspace), in bytes (512 MiB).
+const RAR_MEMORY_LIMIT: u64 = 512 * 1024 * 1024;
+/// Header blocks a rar archive may hold beyond one per entry (main, end, service blocks such as comments).
+const RAR_HEADER_SLACK: u64 = 64;
+/// Bytes of plaintext headers a rar archive may hold, per allowed entry (name, times, extra records).
+const RAR_HEADER_BYTES_PER_ENTRY: u64 = 4096;
 /// Decoder dictionary memory allowed for an xz stream, in KiB (512 MiB).
 const XZ_MEMORY_LIMIT_KB: u32 = 512 * 1024;
 
@@ -217,16 +223,17 @@ pub fn extract(archive: &Path, dest: &Path, limits: Limits) -> Result<(), String
     match format {
         Format::Zip => extract_zip(archive, dest, &mut budget),
         Format::SevenZ => extract_7z(archive, dest, &mut budget),
+        Format::Rar => extract_rar(archive, dest, &mut budget),
         Format::CompressedTar(codec) => extract_compressed_tar(archive, dest, &mut budget, codec),
         Format::Tar => extract_tar(archive, dest, &mut budget),
         Format::Unsupported => refuse_unsupported(archive),
     }
 }
 
-/// A format without an in-process reader (rar and the rest) is refused; nothing is written.
+/// A format without an in-process reader is refused; nothing is written.
 fn refuse_unsupported(archive: &Path) -> Result<(), String> {
     Err(format!(
-        "{} is not an archive nvmod can read. It reads zip, 7z, tar, tar.gz, tar.xz, tar.bz2 and tar.zst; rar and other formats are not supported. Unpack it yourself and install the folder (`nvmod install <folder>`), or use a zip, 7z or tar release of the mod.",
+        "{} is not an archive nvmod can read. It reads zip, 7z, rar (RAR4 and RAR5), tar, tar.gz, tar.xz, tar.bz2 and tar.zst; other formats are not supported. Unpack it yourself and install the folder (`nvmod install <folder>`), or use a zip, 7z, rar or tar release of the mod.",
         archive.display()
     ))
 }
@@ -236,6 +243,8 @@ fn refuse_unsupported(archive: &Path) -> Result<(), String> {
 enum Format {
     Zip,
     SevenZ,
+    /// RAR4 (`Rar!\x1a\x07\x00`) or RAR5 (`Rar!\x1a\x07\x01\x00`).
+    Rar,
     Tar,
     CompressedTar(Codec),
     /// No in-process reader; refused.
@@ -247,6 +256,8 @@ fn detect(magic: &[u8]) -> Format {
         Format::Zip
     } else if magic.starts_with(b"7z\xbc\xaf\x27\x1c") {
         Format::SevenZ
+    } else if magic.starts_with(b"Rar!\x1a\x07\x00") || magic.starts_with(b"Rar!\x1a\x07\x01\x00") {
+        Format::Rar
     } else if magic.starts_with(b"\x1f\x8b") {
         Format::CompressedTar(Codec::Gzip)
     } else if magic.starts_with(b"\xfd7zXZ\x00") {
@@ -274,6 +285,23 @@ struct Meter {
 }
 
 impl Meter {
+    /// Admit `n` more bytes of the file `name` (`entry_bytes` counts them, `n` included) against the byte, ratio,
+    /// step and time limits, and count them.
+    fn charge(&self, n: u64, entry_bytes: u64, archive_len: u64, name: &str) -> Result<(), String> {
+        let limits = &self.limits;
+        if entry_bytes > limits.max_entry_bytes {
+            return Err(too_big_entry(name, limits.max_entry_bytes));
+        }
+        let total = self.bytes.get().saturating_add(n);
+        if total > limits.max_bytes {
+            return Err(too_big(limits.max_bytes));
+        }
+        check_ratio(limits, archive_len, total)?;
+        self.step(1)?;
+        self.bytes.set(total);
+        Ok(())
+    }
+
     /// Count `n` steps of work and refuse when the step or time budget is spent.
     fn step(&self, n: u64) -> Result<(), String> {
         let done = self.operations.get().saturating_add(n);
@@ -432,15 +460,22 @@ impl Budget {
     }
 
     fn check_ratio(&self, total: u64) -> Result<(), String> {
-        let limits = self.limits();
-        let allowed = self.archive_len.max(1).saturating_mul(limits.max_ratio);
-        if total > limits.ratio_floor_bytes && total > allowed {
-            return Err(format!(
-                "the archive expands to more than {} times its size (limit --max-extract-ratio)",
-                limits.max_ratio
-            ));
+        check_ratio(self.limits(), self.archive_len, total)
+    }
+
+    /// Create the new, empty file `to` (its folder checked to lie inside the destination), for a body written later.
+    fn create_file(&mut self, to: &Path) -> Result<fs::File, String> {
+        let io = |e: io::Error| format!("{}: {e}", to.display());
+        if let Some(parent) = to.parent() {
+            fs::create_dir_all(parent).map_err(io)?;
+            self.verify_inside(parent)?;
         }
-        Ok(())
+        // `create_new` neither follows a link at `to` nor replaces an existing file.
+        fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(to)
+            .map_err(io)
     }
 
     /// Check that the folder `dir` resolves inside the destination (no link on the way leads out).
@@ -476,17 +511,7 @@ impl Budget {
         declared: u64,
     ) -> Result<(), String> {
         self.check_declared(name, declared)?;
-        let io = |e: io::Error| format!("{}: {e}", to.display());
-        if let Some(parent) = to.parent() {
-            fs::create_dir_all(parent).map_err(io)?;
-            self.verify_inside(parent)?;
-        }
-        // `create_new` neither follows a link at `to` nor replaces an existing file.
-        let mut out = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(to)
-            .map_err(io)?;
+        let mut out = self.create_file(to)?;
         self.meter.in_body.set(true);
         let copied = self.copy(from, &mut out, name);
         self.meter.in_body.set(false);
@@ -515,7 +540,6 @@ impl Budget {
         name: &str,
         buf: &mut [u8],
     ) -> Result<(), String> {
-        let limits = self.limits();
         let mut entry_bytes = 0_u64;
         loop {
             let n = match from.read(buf) {
@@ -526,20 +550,25 @@ impl Budget {
             };
             let n64 = u64::try_from(n).unwrap_or(u64::MAX);
             entry_bytes = entry_bytes.saturating_add(n64);
-            let total = self.meter.bytes.get().saturating_add(n64);
-            if entry_bytes > limits.max_entry_bytes {
-                return Err(too_big_entry(name, limits.max_entry_bytes));
-            }
-            if total > limits.max_bytes {
-                return Err(too_big(limits.max_bytes));
-            }
-            self.check_ratio(total)?;
-            self.meter.step(1)?;
+            // Counts the bytes before they are written, so a limit stops the copy ahead of the write.
+            self.meter
+                .charge(n64, entry_bytes, self.archive_len, name)?;
             out.write_all(&buf[..n])
                 .map_err(|e| format!("`{name}`: {e}"))?;
-            self.meter.bytes.set(total);
         }
     }
+}
+
+/// Refuse an extraction that has grown past `max_ratio` times the archive's size (below the floor it is not checked).
+fn check_ratio(limits: &Limits, archive_len: u64, total: u64) -> Result<(), String> {
+    let allowed = archive_len.max(1).saturating_mul(limits.max_ratio);
+    if total > limits.ratio_floor_bytes && total > allowed {
+        return Err(format!(
+            "the archive expands to more than {} times its size (limit --max-extract-ratio)",
+            limits.max_ratio
+        ));
+    }
+    Ok(())
 }
 
 fn too_big(max: u64) -> String {
@@ -779,6 +808,164 @@ fn extract_7z_entry(
     }
 }
 
+/// Read a rar archive (RAR4 or RAR5) with the pure-Rust `rars` reader and write every entry through the same
+/// budget as the other formats. Encrypted, split (multi-volume) and link entries are refused; a solid archive is
+/// decoded once, front to back.
+fn extract_rar(archive: &Path, dest: &Path, budget: &mut Budget) -> Result<(), String> {
+    let file = fs::File::open(archive).map_err(|e| format!("{}: {e}", archive.display()))?;
+    let max_entries = u64::try_from(budget.limits().max_entries).unwrap_or(u64::MAX);
+    let options = rar_options(budget.limits(), max_entries);
+    let parsed = rars::ArchiveReader::read_reader_with_options(file, options)
+        .map_err(|e| rar_error(archive, &e))?;
+    let members: Vec<rars::ArchiveMember> = parsed.members().collect();
+    if members.len() > budget.limits().max_entries {
+        return Err(too_many(budget.limits().max_entries));
+    }
+    let mut declared = 0_u64;
+    for member in &members {
+        let size = member.meta.unpacked_size;
+        if size > budget.limits().max_entry_bytes {
+            return Err(too_big_entry(
+                &String::from_utf8_lossy(&member.meta.name),
+                budget.limits().max_entry_bytes,
+            ));
+        }
+        declared = declared.saturating_add(size);
+    }
+    budget.check_total(declared)?;
+    // The callbacks stop the walk with a placeholder error; the refusal they found is returned instead.
+    let refused: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+    let walked = parsed.extract_with_control(options, |member| {
+        match rar_entry(member, dest, budget, &refused) {
+            Ok(decision) => Ok(decision),
+            Err(why) => {
+                *refused.borrow_mut() = Some(why);
+                Err(rars::Error::InvalidArgument("extraction refused"))
+            }
+        }
+    });
+    if let Some(why) = refused.borrow_mut().take() {
+        return Err(why);
+    }
+    walked.map(|_| ()).map_err(|e| rar_error(archive, &e))
+}
+
+/// The limits handed to the `rars` reader, so it refuses a header flood or a decoder that wants too much memory
+/// before nvmod's own budget sees a byte.
+fn rar_options(limits: &Limits, max_entries: u64) -> rars::ArchiveReadOptions<'static> {
+    rars::ArchiveReadOptions::new()
+        .with_max_header_count(max_entries.saturating_add(RAR_HEADER_SLACK))
+        .with_max_header_bytes(
+            max_entries
+                .saturating_add(RAR_HEADER_SLACK)
+                .saturating_mul(RAR_HEADER_BYTES_PER_ENTRY),
+        )
+        .with_max_reader_workspace_bytes(RAR_MEMORY_LIMIT)
+        .with_rar50_dictionary_size_limit(RAR_MEMORY_LIMIT)
+        .with_max_member_output_bytes(limits.max_entry_bytes)
+        .with_max_total_output_bytes(limits.max_bytes)
+        .with_rar3_vm_programs(false)
+}
+
+/// Decide what to do with one rar entry: refuse it, make its folder, or open the file its body is written to.
+fn rar_entry(
+    member: &rars::ArchiveMember,
+    dest: &Path,
+    budget: &mut Budget,
+    refused: &Rc<RefCell<Option<String>>>,
+) -> Result<rars::ExtractionDecision, String> {
+    budget.entry()?;
+    let raw = member
+        .decoded_name(None)
+        .map_err(|e| format!("a rar entry has a name that cannot be read: {e}"))?;
+    let name = String::from_utf8_lossy(&raw).into_owned();
+    let meta = &member.meta;
+    if meta.is_encrypted {
+        return Err(format!(
+            "`{name}` is encrypted; password-protected archives are not supported"
+        ));
+    }
+    if meta.is_split_before || meta.is_split_after {
+        return Err(format!(
+            "`{name}` continues in another volume; multi-volume archives are not supported"
+        ));
+    }
+    if meta.is_redirection || rar_is_link_or_special(meta) {
+        return Err(format!(
+            "`{name}` is a link or special file, which is refused"
+        ));
+    }
+    let rel = budget.path(&name, meta.is_directory)?;
+    let target = dest.join(rel);
+    if meta.is_directory {
+        budget.make_dir(&target)?;
+        return Ok(rars::ExtractionDecision::Skip);
+    }
+    budget.check_declared(&name, meta.unpacked_size)?;
+    let out = budget.create_file(&target)?;
+    Ok(rars::ExtractionDecision::Extract(Box::new(RarSink {
+        out,
+        meter: Rc::clone(&budget.meter),
+        archive_len: budget.archive_len,
+        name,
+        entry_bytes: 0,
+        refused: Rc::clone(refused),
+    })))
+}
+
+/// A Unix mode that is not a regular file or folder (a symbolic link, a device, a pipe), or a Windows reparse point.
+fn rar_is_link_or_special(meta: &rars::ArchiveMemberMeta) -> bool {
+    match meta.attr_source() {
+        rars::AttrSource::Unix => {
+            let kind = meta.file_attr & 0o170_000;
+            kind != 0o100_000 && kind != 0o040_000 && kind != 0
+        }
+        rars::AttrSource::Dos => meta.file_attr & 0x400 != 0,
+        _ => false,
+    }
+}
+
+/// Where the body of one rar entry goes: its file, with every limit checked before each write.
+struct RarSink {
+    out: fs::File,
+    meter: Rc<Meter>,
+    archive_len: u64,
+    name: String,
+    entry_bytes: u64,
+    /// Receives the reason when a limit stops the entry, so it is not lost behind the reader's own error.
+    refused: Rc<RefCell<Option<String>>>,
+}
+
+impl Write for RarSink {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let n64 = u64::try_from(buf.len()).unwrap_or(u64::MAX);
+        self.entry_bytes = self.entry_bytes.saturating_add(n64);
+        let checked = self
+            .meter
+            .charge(n64, self.entry_bytes, self.archive_len, &self.name);
+        if let Err(why) = checked {
+            *self.refused.borrow_mut() = Some(why.clone());
+            return Err(io::Error::other(why));
+        }
+        self.out.write_all(buf)?;
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.out.flush()
+    }
+}
+
+fn rar_error(archive: &Path, e: &rars::Error) -> String {
+    match e.kind() {
+        rars::ErrorKind::PasswordRequired | rars::ErrorKind::BadPassword => format!(
+            "{}: the archive is encrypted; password-protected archives are not supported",
+            archive.display()
+        ),
+        _ => format!("{}: not a readable rar archive: {e}", archive.display()),
+    }
+}
+
 /// A reparse point, or a Unix mode (high 16 bits, flagged by 0x8000) that is not a regular file or a folder.
 fn is_7z_link_or_special(entry: &sevenz_rust2::ArchiveEntry) -> bool {
     if !entry.has_windows_attributes {
@@ -813,7 +1000,7 @@ mod detect_tests {
     use nvmod_testkit::{covers, ids};
 
     #[test]
-    fn every_supported_format_is_read_in_process_and_rar_is_not() {
+    fn every_supported_format_is_told_from_its_first_bytes() {
         covers(&[ids::mods::install::ARCHIVE_FORMATS]);
         assert_eq!(detect(b"PK\x03\x04rest"), Format::Zip);
         assert_eq!(detect(b"7z\xbc\xaf\x27\x1c\x00\x04"), Format::SevenZ);
@@ -830,7 +1017,10 @@ mod detect_tests {
         let mut tar = [0_u8; 512];
         tar[257..262].copy_from_slice(b"ustar");
         assert_eq!(detect(&tar), Format::Tar);
-        assert_eq!(detect(b"Rar!\x1a\x07\x01\x00"), Format::Unsupported);
+        assert_eq!(detect(b"Rar!\x1a\x07\x00\xcf\x90"), Format::Rar);
+        assert_eq!(detect(b"Rar!\x1a\x07\x01\x00"), Format::Rar);
+        assert_eq!(detect(b"Rar!\x1a\x07\x02"), Format::Unsupported);
+        assert_eq!(detect(b"RE~^"), Format::Unsupported);
         assert_eq!(detect(b"not an archive"), Format::Unsupported);
         assert_eq!(detect(b""), Format::Unsupported);
     }

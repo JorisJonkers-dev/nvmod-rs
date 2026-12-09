@@ -17,6 +17,7 @@ nvmod-formats = { workspace = true }
 nvmod-instance = { workspace = true }
 nvmod-journal = { workspace = true }
 nvmod-stage = { workspace = true }
+rars = { version = "0.13.2", default-features = false }
 roxmltree = "0.21.2"
 ruzstd = "0.9.1"
 schemars = { workspace = true }
