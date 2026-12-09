@@ -586,8 +586,13 @@ impl State<'_> {
         match dep {
             Dep::Version => Tri::Yes,
             Dep::Flag(name, value) => {
-                let hit = self.flags.get(name).is_some_and(|v| v == value);
-                if hit {
+                // A flag nothing has set reads as empty, so `value=""` asks that it is not set (as MO2 and Vortex
+                // read it); installers use that for "the option that sets it was not chosen".
+                let hit = self
+                    .flags
+                    .get(name)
+                    .map_or(value.is_empty(), |v| v == value);
+                if hit && (self.flags.contains_key(name) || !self.maybe.contains(name)) {
                     Tri::Yes
                 } else if self.maybe.contains(name) {
                     Tri::Unknown
@@ -1672,6 +1677,34 @@ mod tests {
         assert_eq!(got, ["a", "always", "usable", "always-b"]);
         let got = picks(xml, &none(), &ans(&[("S/G", &["B"])])).unwrap();
         assert_eq!(got, ["always", "b", "usable", "always-b"]);
+    }
+
+    #[test]
+    fn an_empty_flag_value_asks_that_the_flag_is_not_set() {
+        // The shape of Consistent Weapon Mod Descriptions: a file set per main choice, with or without an extra.
+        let xml = r#"<config><installSteps order="Explicit"><installStep name="S"><optionalFileGroups order="Explicit">
+          <group name="Main" type="SelectExactlyOne"><plugins order="Explicit">
+            <plugin name="Plugin"><conditionFlags><flag name="main">on</flag></conditionFlags><typeDescriptor><type name="Optional"/></typeDescriptor></plugin>
+          </plugins></group>
+          <group name="Extra" type="SelectAny"><plugins order="Explicit">
+            <plugin name="Plain"><conditionFlags><flag name="plain">Active</flag></conditionFlags><typeDescriptor><type name="Optional"/></typeDescriptor></plugin>
+          </plugins></group></optionalFileGroups></installStep></installSteps>
+          <conditionalFileInstalls><patterns>
+            <pattern><dependencies operator="And"><flagDependency flag="main" value="on"/><flagDependency flag="plain" value=""/></dependencies>
+              <files><file source="stats" destination="stats"/></files></pattern>
+            <pattern><dependencies operator="And"><flagDependency flag="main" value="on"/><flagDependency flag="plain" value="Active"/></dependencies>
+              <files><file source="plain" destination="plain"/></files></pattern>
+          </patterns></conditionalFileInstalls></config>"#;
+        let with = |extra: &[&str]| {
+            picks(
+                xml,
+                &none(),
+                &ans(&[("S/Main", &["Plugin"]), ("S/Extra", extra)]),
+            )
+            .unwrap()
+        };
+        assert_eq!(with(&[]), ["stats"], "the flag nobody set reads as empty");
+        assert_eq!(with(&["Plain"]), ["plain"]);
     }
 
     #[test]
