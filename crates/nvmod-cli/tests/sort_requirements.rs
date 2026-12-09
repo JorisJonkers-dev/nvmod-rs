@@ -41,6 +41,10 @@ struct Scratch {
 
 impl Scratch {
     fn new(target: &str, caps: Option<&str>) -> Scratch {
+        Scratch::with_masterlist(target, caps, MASTERLIST)
+    }
+
+    fn with_masterlist(target: &str, caps: Option<&str>, masterlist: &str) -> Scratch {
         let base = TempDir::new("sortreq-base");
         BaseBuilder::steam().write(base.path());
         write_file(
@@ -84,7 +88,7 @@ impl Scratch {
         if let Some(caps) = caps {
             write_file(&root, "nv-rs/capabilities.json", caps.as_bytes());
         }
-        write_file(inst.path(), "masterlist.yaml", MASTERLIST.as_bytes());
+        write_file(inst.path(), "masterlist.yaml", masterlist.as_bytes());
         let (code, _, err) = nvmod(&["stage", "--instance", root.to_str().unwrap()]);
         assert_eq!(code, 0, "{err}");
         drop(base);
@@ -160,7 +164,7 @@ fn on_vanilla_each_requirement_is_one_error_line_and_nothing_is_built_in() {
             "{needle} once in the text:\n{text}"
         );
     }
-    assert!(!text.contains("built in on nv-rs"), "{text}");
+    assert!(!text.contains("provided by the engine"), "{text}");
     assert!(!text.contains("[problem]"), "{text}");
 }
 
@@ -177,15 +181,20 @@ fn on_nv_rs_a_built_in_extender_is_a_note_with_its_coverage_and_the_rest_keeps_i
     assert_eq!(jip.len(), 1, "{all:?}");
     assert_eq!(jip[0].0, "say");
     assert!(
-        jip[0]
-            .1
-            .contains("built in on nv-rs, 10 of 12 commands implemented, 2 missing"),
+        jip[0].1.contains(
+            "provided by the engine (built in on nv-rs), 10 of 12 commands implemented, 2 missing"
+        ),
         "{}",
         jip[0].1
     );
     assert!(!jip[0].1.contains("is missing"), "{}", jip[0].1);
-    // The catalogue maps JohnnyGuitar to nothing built in, and the last two are not in it: loot-rs's message stays.
-    for needle in ["JohnnyGuitar NVSE", "Nobody Knows This", "Plain"] {
+    // JohnnyGuitar is built in too, but this capabilities file does not list it: a note without numbers.
+    let jg = about(&all, "JohnnyGuitar NVSE");
+    assert_eq!(jg.len(), 1, "{all:?}");
+    assert_eq!(jg[0].0, "say");
+    assert!(jg[0].1.contains("provided by the engine"), "{}", jg[0].1);
+    // The last two are not in the catalogue: loot-rs's message stays.
+    for needle in ["Nobody Knows This", "Plain"] {
         let hits = about(&all, needle);
         assert_eq!(hits.len(), 1, "{needle}: {all:?}");
         assert_eq!(hits[0].0, "error", "{needle}");
@@ -203,6 +212,111 @@ fn on_nv_rs_without_a_capabilities_file_it_is_still_built_in_per_the_catalogue_w
     let jip = about(&all, "JIP LN NVSE Plugin");
     assert_eq!(jip.len(), 1, "{all:?}");
     assert_eq!(jip[0].0, "say");
-    assert!(jip[0].1.contains("built in on nv-rs"), "{}", jip[0].1);
+    assert!(jip[0].1.contains("provided by the engine"), "{}", jip[0].1);
     assert!(jip[0].1.contains("no coverage"), "{}", jip[0].1);
+}
+
+/// The masterlist's own ways of saying the script extender is missing: its `Requires: <link>` error (the
+/// `requiresX` template) and its general "NVSE was not found" error, next to a requirement nothing provides.
+const EXTENDER_MASTERLIST: &str = r"
+globals:
+  - type: error
+    content: 'You have installed an NVSE plugin but NVSE was not found! See NVSE download page: [New Vegas Script Extender](http://nvse.silverlock.org/).'
+plugins:
+  - name: 'Needs\.esp'
+    msg:
+      - type: error
+        content: 'Requires: [New Vegas Script Extender (xNVSE)](https://github.com/xNVSE/NVSE/releases)'
+      - type: error
+        content: 'Requires: [New Vegas Script Extender](http://nvse.silverlock.org/)'
+    req:
+      - name: 'NVSE/Plugins/kNVSE.dll'
+        display: '[kNVSE Animation Plugin](https://www.nexusmods.com/newvegas/mods/71336/)'
+      - name: 'NVSE/Plugins/hnvse.dll'
+        display: '[Unbuilt NVSE](https://www.nexusmods.com/newvegas/mods/1/)'
+";
+
+/// The general messages of the preview: (`kind`, text).
+fn general(report: &Value) -> Vec<(String, String)> {
+    report["general_messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| {
+            (
+                m["kind"].as_str().unwrap().to_owned(),
+                m["text"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn on_nv_rs_the_script_extender_the_engine_builds_in_is_provided_by_the_engine_however_it_is_asked_for()
+ {
+    covers(&[ids::plugins::sort::ENGINE_PROVIDED_REQUIREMENTS]);
+    let s = Scratch::with_masterlist(
+        "nv-rs",
+        Some(&capabilities_json(&[
+            ("xnvse", "xNVSE", 20, 20),
+            ("knvse", "kNVSE", 1, 59),
+        ])),
+        EXTENDER_MASTERLIST,
+    );
+    let (text, report) = s.preview();
+    let all = lines(&report);
+    assert!(about(&all, "Requires: ").is_empty(), "{all:?}");
+    let xnvse = about(&all, "xNVSE: ");
+    assert_eq!(
+        xnvse.len(),
+        1,
+        "both Requires lines become one note: {all:?}"
+    );
+    assert_eq!(xnvse[0].0, "say");
+    assert_eq!(
+        xnvse[0].1,
+        "xNVSE: provided by the engine (built in on nv-rs), 20 of 20 commands implemented."
+    );
+    let knvse = about(&all, "kNVSE Animation Plugin");
+    assert_eq!(knvse.len(), 1, "{all:?}");
+    assert_eq!(
+        knvse[0].1,
+        "kNVSE Animation Plugin: provided by the engine (built in on nv-rs), 1 of 59 commands implemented, 58 \
+         missing."
+    );
+    // What the engine does not build in is still missing.
+    let unbuilt = about(&all, "Unbuilt NVSE");
+    assert_eq!(unbuilt.len(), 1, "{all:?}");
+    assert_eq!(unbuilt[0].0, "error");
+    let general = general(&report);
+    assert!(
+        !general.iter().any(|(_, t)| t.contains("was not found")),
+        "{general:?}"
+    );
+    assert!(
+        general
+            .iter()
+            .any(|(k, t)| k == "say" && t.starts_with("xNVSE: provided by the engine")),
+        "{general:?}"
+    );
+    assert!(!text.contains("was not found"), "{text}");
+}
+
+#[test]
+fn on_vanilla_the_masterlist_says_the_script_extender_is_missing_as_it_wrote() {
+    covers(&[ids::plugins::sort::ENGINE_PROVIDED_REQUIREMENTS]);
+    let s = Scratch::with_masterlist(
+        "vanilla",
+        Some(&capabilities_json(&[("xnvse", "xNVSE", 20, 20)])),
+        EXTENDER_MASTERLIST,
+    );
+    let (_, report) = s.preview();
+    let all = lines(&report);
+    assert_eq!(about(&all, "Requires: ").len(), 2, "{all:?}");
+    assert!(about(&all, "provided by the engine").is_empty(), "{all:?}");
+    assert!(
+        general(&report)
+            .iter()
+            .any(|(k, t)| k == "error" && t.contains("was not found")),
+    );
 }
