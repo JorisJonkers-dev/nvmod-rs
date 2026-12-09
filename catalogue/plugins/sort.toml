@@ -50,6 +50,11 @@ title = "A plugin's requirement on an extender is one error line, or a note on n
 status = "implemented"
 
 [[item]]
+id = "engine_provided_requirements"
+title = "On nv-rs, a script extender the engine builds in is provided by the engine, however the masterlist asks for it"
+status = "implemented"
+
+[[item]]
 id = "keep_order"
 title = "keep-order stamps the file times and leaves the order alone"
 status = "implemented"
