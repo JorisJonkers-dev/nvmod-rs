@@ -652,8 +652,8 @@ dependencies = [
 
 [[package]]
 name = "loot-rs"
-version = "0.11.1"
-source = "git+https://github.com/JorisJonkers-dev/loot-rs?tag=v0.11.1#a3e1e4445a813516a942fecd9797cf47de56d42b"
+version = "0.11.2"
+source = "git+https://github.com/JorisJonkers-dev/loot-rs?tag=v0.11.2#d3034e3f0b3c8be0632701f36c1c746c098d574e"
 dependencies = [
  "loot-condition-interpreter",
  "regex",
