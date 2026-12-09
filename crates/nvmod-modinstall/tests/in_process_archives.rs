@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The in-process readers (7z, tar.gz, tar.xz, tar.bz2, tar.zst) against small synthetic archives built here.
+//! The in-process readers (7z, rar, tar.gz, tar.xz, tar.bz2, tar.zst) against small synthetic archives built here.
 //! Each format must extract clean trees and refuse traversal, absolute and drive paths, links, corrupt input
 //! and anything over the entry or byte limits. Nothing is written outside a per-test temp directory.
 
 use nvmod_modinstall::{Limits, extract::extract};
-use nvmod_testkit::TempDir;
+use nvmod_testkit::{RarBuilder, RarFormat, TempDir};
 use nvmod_testkit::{covers, ids};
 use std::fs;
 use std::io::{self, Write};
@@ -295,7 +295,41 @@ fn make_tar_zst(path: &Path, items: &[Item]) {
     fs::write(path, zstd(&tar_bytes(items))).unwrap();
 }
 
+/// The writer refuses an unsafe path, so a name it refuses is written as a safe one of the same length and swapped.
+fn rar_made(format: RarFormat, path: &Path, items: &[Item]) {
+    let mut builder = RarBuilder::new(format).stored();
+    for item in items {
+        let unsafe_name = item.name.starts_with(['/', '.'])
+            || item.name.contains(':')
+            || item.name.contains("..");
+        let stored = if unsafe_name {
+            "X".repeat(item.name.len())
+        } else {
+            item.name.to_owned()
+        };
+        builder = if item.symlink {
+            builder.symlink(&stored, std::str::from_utf8(item.data).unwrap())
+        } else {
+            builder.file(&stored, item.data)
+        };
+        if unsafe_name {
+            builder = builder.renamed(&stored, item.name);
+        }
+    }
+    builder.write(path);
+}
+
+fn make_rar4(path: &Path, items: &[Item]) {
+    rar_made(RarFormat::Rar4, path, items);
+}
+
+fn make_rar5(path: &Path, items: &[Item]) {
+    rar_made(RarFormat::Rar5, path, items);
+}
+
 format_tests!(sevenz, make_7z, b"7z\xbc\xaf\x27\x1c");
+format_tests!(rar4, make_rar4, b"Rar!\x1a\x07\x00");
+format_tests!(rar5, make_rar5, b"Rar!\x1a\x07\x01\x00");
 format_tests!(tar_gz, make_tar_gz, b"\x1f\x8b");
 format_tests!(tar_xz, make_tar_xz, b"\xfd7zXZ\x00");
 format_tests!(tar_bz2, make_tar_bz2, b"BZh9");
@@ -349,4 +383,115 @@ fn concatenated_gzip_members_extract_all_files() {
 #[test]
 fn concatenated_bzip2_members_extract_all_files() {
     concatenated_members_extract_all("bz2-members", bzip2);
+}
+
+/// What a rar archive of `format` holds must come out the same whether it is compressed, stored or solid, and
+/// whatever the nesting: file bodies byte for byte, empty files and empty folders included.
+#[test]
+fn rar_variants_extract_the_same_tree() {
+    covers(&[ids::mods::install::RAR_ARCHIVES]);
+    let text = b"the same line, again and again. ".repeat(200);
+    let big = vec![9_u8; 70_000];
+    for format in [RarFormat::Rar4, RarFormat::Rar5] {
+        for (label, stored, solid) in [
+            ("packed", false, false),
+            ("stored", true, false),
+            ("solid", false, true),
+        ] {
+            let (dir, result) = extract_made(&format!("rar-{label}"), |p| {
+                let mut builder = RarBuilder::new(format)
+                    .dir("empty")
+                    .file("a/b/one.txt", &text)
+                    .file("a/two.bin", &big)
+                    .file("zero.txt", b"")
+                    .file("fomod/ModuleConfig.xml", b"<config/>");
+                if stored {
+                    builder = builder.stored();
+                }
+                if solid {
+                    builder = builder.solid();
+                }
+                builder.write(p);
+            });
+            result.unwrap_or_else(|why| panic!("{format:?} {label}: {why}"));
+            let out = dir.path().join("out");
+            assert_eq!(
+                fs::read(out.join("a/b/one.txt")).unwrap(),
+                text,
+                "{format:?} {label}"
+            );
+            assert_eq!(fs::read(out.join("a/two.bin")).unwrap(), big);
+            assert_eq!(fs::read(out.join("zero.txt")).unwrap(), b"");
+            assert_eq!(
+                fs::read(out.join("fomod/ModuleConfig.xml")).unwrap(),
+                b"<config/>"
+            );
+            assert!(out.join("empty").is_dir());
+        }
+    }
+}
+
+/// A rar archive that is cut short is a refusal, not a panic and not a half-trusted tree.
+#[test]
+fn a_truncated_rar_archive_is_refused() {
+    for format in [RarFormat::Rar4, RarFormat::Rar5] {
+        let whole = RarBuilder::new(format)
+            .stored()
+            .file("a.txt", &[1_u8; 5000])
+            .bytes();
+        let (_dir, result) = extract_made("rar-cut", |p| {
+            fs::write(p, &whole[..whole.len() - 2000]).unwrap();
+        });
+        assert_refused(&result, "rar");
+    }
+}
+
+/// A flipped bit in a file body fails its checksum.
+#[test]
+fn a_corrupted_rar_body_is_refused() {
+    for format in [RarFormat::Rar4, RarFormat::Rar5] {
+        let mut bytes = RarBuilder::new(format)
+            .stored()
+            .file("a.txt", &[1_u8; 5000])
+            .bytes();
+        let middle = bytes.len() / 2;
+        bytes[middle] ^= 0xFF;
+        let (_dir, result) = extract_made("rar-flip", |p| fs::write(p, &bytes).unwrap());
+        assert!(result.is_err(), "{format:?}: a damaged body was accepted");
+    }
+}
+
+/// The file's own size, not its name or the first bytes, decides the byte limit for a packed rar archive.
+#[test]
+fn a_rar_expansion_past_the_ratio_is_refused() {
+    let zeros = vec![0_u8; 2 << 20];
+    for format in [RarFormat::Rar4, RarFormat::Rar5] {
+        let dir = TempDir::new("rar-ratio");
+        let archive = dir.path().join("archive");
+        RarBuilder::new(format)
+            .file("zeros.bin", &zeros)
+            .write(&archive);
+        fs::create_dir(dir.path().join("out")).unwrap();
+        let limits = Limits {
+            max_ratio: 2,
+            ratio_floor_bytes: 1024,
+            ..Limits::default()
+        };
+        let result = extract(&archive, &dir.path().join("out"), limits);
+        assert_refused(&result, "times its size");
+    }
+}
+
+/// Two names that differ only in letter case would collide on Windows.
+#[test]
+fn rar_names_that_differ_only_in_case_are_refused() {
+    for format in [RarFormat::Rar4, RarFormat::Rar5] {
+        let (_dir, result) = extract_made("rar-case", |p| {
+            RarBuilder::new(format)
+                .file("A.txt", b"1")
+                .file("a.txt", b"2")
+                .write(p);
+        });
+        assert_refused(&result, "differs only in letter case");
+    }
 }

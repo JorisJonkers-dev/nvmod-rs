@@ -22,7 +22,7 @@ mod tally {
 }
 pub use tally::{Id, covers, ids};
 
-pub use archive::{TarBuilder, ZipBuilder};
+pub use archive::{RarBuilder, RarFormat, TarBuilder, ZipBuilder};
 pub use base::{BaseBuilder, Store, snapshot};
 pub use bsa::BsaBuilder;
 pub use case::case_sensitive;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #![allow(clippy::missing_panics_doc, clippy::must_use_candidate)]
-//! Builds small archives in code: a stored (uncompressed) zip and a ustar tar, including the hostile entries the
+//! Builds small archives in code: a stored (uncompressed) zip, a ustar tar and a rar (RAR4 or RAR5, written by the
+//! pure-Rust `rars` crate, so no rar tool is needed), including the hostile entries the
 //! installer has to refuse (a path that escapes, a symbolic link). No archive file is ever committed.
 
 use std::path::Path;
@@ -174,4 +175,198 @@ impl TarBuilder {
     pub fn write(&self, path: &Path) {
         std::fs::write(path, self.bytes()).expect("write tar");
     }
+}
+
+/// Which rar format a [`RarBuilder`] writes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RarFormat {
+    /// RAR 2.9 to 4.x (the `Rar!\x1a\x07\x00` signature).
+    Rar4,
+    /// RAR 5 (the `Rar!\x1a\x07\x01\x00` signature).
+    Rar5,
+}
+
+/// A rar archive, compressed (not stored) unless [`RarBuilder::stored`] says otherwise.
+#[derive(Debug, Clone)]
+pub struct RarBuilder {
+    format: RarFormat,
+    stored: bool,
+    solid: bool,
+    items: Vec<RarItem>,
+    /// `(placeholder, hostile)` pairs of equal length, swapped into the written bytes.
+    renames: Vec<(String, String)>,
+}
+
+#[derive(Debug, Clone)]
+enum RarItem {
+    File(String, Vec<u8>),
+    Dir(String),
+    Symlink(String, String),
+}
+
+impl RarBuilder {
+    /// An empty archive of `format`.
+    pub fn new(format: RarFormat) -> RarBuilder {
+        RarBuilder {
+            format,
+            stored: false,
+            solid: false,
+            items: Vec::new(),
+            renames: Vec::new(),
+        }
+    }
+
+    /// Store the files without compression.
+    #[must_use]
+    pub fn stored(mut self) -> RarBuilder {
+        self.stored = true;
+        self
+    }
+
+    /// Write one solid stream (every file depends on the ones before it).
+    #[must_use]
+    pub fn solid(mut self) -> RarBuilder {
+        self.solid = true;
+        self
+    }
+
+    /// Add a file; `name` is stored as given.
+    #[must_use]
+    pub fn file(mut self, name: &str, data: &[u8]) -> RarBuilder {
+        self.items
+            .push(RarItem::File(name.to_owned(), data.to_vec()));
+        self
+    }
+
+    /// Add a folder entry.
+    #[must_use]
+    pub fn dir(mut self, name: &str) -> RarBuilder {
+        self.items.push(RarItem::Dir(name.to_owned()));
+        self
+    }
+
+    /// Add a symbolic link entry pointing at `target`.
+    #[must_use]
+    pub fn symlink(mut self, name: &str, target: &str) -> RarBuilder {
+        self.items
+            .push(RarItem::Symlink(name.to_owned(), target.to_owned()));
+        self
+    }
+
+    /// Rename the entry stored as `placeholder` to `hostile` (the same length) after the archive is written, and
+    /// repair the header checksum. The writer itself refuses a name that climbs out of the folder or is absolute,
+    /// so this is how an archive made by a hostile tool is built for the tests that must see it refused.
+    #[must_use]
+    pub fn renamed(mut self, placeholder: &str, hostile: &str) -> RarBuilder {
+        assert_eq!(placeholder.len(), hostile.len(), "same length only");
+        self.renames
+            .push((placeholder.to_owned(), hostile.to_owned()));
+        self
+    }
+
+    /// The bytes of the archive.
+    pub fn bytes(&self) -> Vec<u8> {
+        let mut bytes = self.written();
+        for (placeholder, hostile) in &self.renames {
+            let at =
+                find(&bytes, placeholder.as_bytes()).expect("placeholder name is in the archive");
+            bytes[at..at + hostile.len()].copy_from_slice(hostile.as_bytes());
+            self.fix_header_crc(&mut bytes, at);
+        }
+        bytes
+    }
+
+    /// Recompute the checksum of the header that holds the byte at `at`: found as the nearest block start whose
+    /// stored checksum matched before the name was changed is no longer testable, so each candidate start is
+    /// tried with the checksum over its declared length and the first that covers `at` is taken.
+    fn fix_header_crc(&self, bytes: &mut [u8], at: usize) {
+        for start in (0..at).rev() {
+            match self.format {
+                RarFormat::Rar4 => {
+                    let size =
+                        usize::from(u16::from_le_bytes([bytes[start + 5], bytes[start + 6]]));
+                    if start + 7 > bytes.len()
+                        || size < 7
+                        || start + size <= at
+                        || bytes[start + 2] != 0x74
+                    {
+                        continue;
+                    }
+                    let crc = crc32(&bytes[start + 2..start + size]);
+                    bytes[start..start + 2].copy_from_slice(&crc.to_le_bytes()[..2]);
+                    return;
+                }
+                RarFormat::Rar5 => {
+                    let Some((size, used)) = vint(&bytes[start + 4..]) else {
+                        continue;
+                    };
+                    let end = start + 4 + used + usize::try_from(size).unwrap_or(usize::MAX);
+                    if end <= at || end > bytes.len() || bytes.get(start + 4 + used) != Some(&2) {
+                        continue;
+                    }
+                    let crc = crc32(&bytes[start + 4..end]);
+                    bytes[start..start + 4].copy_from_slice(&crc.to_le_bytes());
+                    return;
+                }
+            }
+        }
+        panic!("no file header holds the renamed entry");
+    }
+
+    fn written(&self) -> Vec<u8> {
+        let version = match self.format {
+            RarFormat::Rar4 => rars::ArchiveVersion::Rar29,
+            RarFormat::Rar5 => rars::ArchiveVersion::Rar50,
+        };
+        let mut builder = rars::Builder::new(version)
+            .store(self.stored)
+            .solid(self.solid);
+        for item in &self.items {
+            match item {
+                RarItem::File(name, data) => {
+                    builder
+                        .add_bytes(name.as_bytes().to_vec(), data.clone(), None, Some(0o644))
+                        .expect("queue rar file");
+                }
+                RarItem::Dir(name) => {
+                    builder
+                        .add_directory(name.as_bytes().to_vec(), None, Some(0o755))
+                        .expect("queue rar folder");
+                }
+                RarItem::Symlink(name, target) => {
+                    builder
+                        .add_unix_symlink(
+                            name.as_bytes().to_vec(),
+                            target.as_bytes().to_vec(),
+                            false,
+                            None,
+                            None,
+                        )
+                        .expect("queue rar link");
+                }
+            }
+        }
+        builder.to_bytes().expect("encode rar")
+    }
+
+    /// Write the archive to `path`.
+    pub fn write(&self, path: &Path) {
+        std::fs::write(path, self.bytes()).expect("write rar");
+    }
+}
+
+fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    haystack.windows(needle.len()).position(|w| w == needle)
+}
+
+/// A RAR5 variable-length integer: its value and the bytes it took.
+fn vint(bytes: &[u8]) -> Option<(u64, usize)> {
+    let mut value = 0_u64;
+    for (i, &b) in bytes.iter().take(9).enumerate() {
+        value |= u64::from(b & 0x7F) << (7 * i);
+        if b & 0x80 == 0 {
+            return Some((value, i + 1));
+        }
+    }
+    None
 }

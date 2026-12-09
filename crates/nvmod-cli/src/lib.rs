@@ -63,7 +63,7 @@ const HELP: &str = "nvmod: install, check and verify the NVSE ecosystem for Fall
                 [--after <mod> | --position <n>] [--max-extract-bytes <n>] [--max-extract-entries <n>]
                 [--max-extract-entry-bytes <n>] [--max-extract-ratio <n>] [--max-extract-depth <n>]
                 [--max-extract-operations <n>] [--max-extract-seconds <n>] [--json]
-                              install a Mod from a zip, 7z, tar or compressed tar archive (rar is refused); a FOMOD is
+                              install a Mod from a zip, 7z, rar, tar or compressed tar archive; a FOMOD is
                               answered where its XML is unambiguous and otherwise exits 1 with the questions
                               (--json), which --answers completes; then stage the profile. The --max-extract-*
                               flags raise or lower the extraction limits (defaults in docs/DECISIONS.md); an archive
