@@ -32,6 +32,7 @@ status = "implemented"
 [[item]]
 id = "rar_archives"
 title = "RAR4 and RAR5 archives are listed, extracted (a FOMOD read from inside) and hashed like zip and 7z"
+aliases = ["rar_refused"]
 status = "implemented"
 
 [[item]]
