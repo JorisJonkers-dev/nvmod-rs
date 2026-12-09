@@ -4,7 +4,7 @@ Generated on main by tally from `catalogue/` (docs/TESTING.md, "Feature catalogu
 
 | | Built | Has a test | Tested on some OSes | Tested on all OSes | Not built yet | Needs the game to test | Not needed |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Total** | 300/300 | 299 | 299 | 266 | 0 | 1 | 4 |
+| **Total** | 301/301 | 300 | 300 | 267 | 0 | 1 | 4 |
 | **Library and command line** | 21/21 | 21 | 21 | 19 | 0 | 0 | 1 |
 | The nvmod command (`api.cli`) | 11/11 | 11 | 11 | 9 | 0 | 0 | 1 |
 | The nvmod-api jobs (`api.jobs`) | 10/10 | 10 | 10 | 10 | 0 | 0 | 0 |
@@ -27,9 +27,9 @@ Generated on main by tally from `catalogue/` (docs/TESTING.md, "Feature catalogu
 | Installing a mod (`mods.install`) | 14/14 | 14 | 14 | 14 | 0 | 0 | 0 |
 | The life of a Mod (`mods.lifecycle`) | 24/24 | 24 | 24 | 24 | 0 | 0 | 0 |
 | The Overwrite folder (`mods.overwrite`) | 6/6 | 6 | 6 | 6 | 0 | 0 | 0 |
-| **Plugins and load order** | 25/25 | 25 | 25 | 25 | 0 | 0 | 0 |
+| **Plugins and load order** | 26/26 | 26 | 26 | 26 | 0 | 0 | 0 |
 | Plugins (`plugins.order`) | 12/12 | 12 | 12 | 12 | 0 | 0 | 0 |
-| Sorting the load order (`plugins.sort`) | 13/13 | 13 | 13 | 13 | 0 | 0 | 0 |
+| Sorting the load order (`plugins.sort`) | 14/14 | 14 | 14 | 14 | 0 | 0 | 0 |
 | **Running programs** | 24/24 | 23 | 23 | 12 | 0 | 1 | 0 |
 | Starting the game and other programs (`run.launch`) | 11/11 | 10 | 10 | 1 | 0 | 1 | 0 |
 | Placing a Profile in the game's prefix (`run.prefix`) | 10/10 | 10 | 10 | 10 | 0 | 0 | 0 |
@@ -250,11 +250,11 @@ Generated on main by tally from `catalogue/` (docs/TESTING.md, "Feature catalogu
 | Feature | Id | State | Tests |
 | --- | --- | --- | --- |
 | A plain archive is installed enabled at the highest priority and staged | `mods.install.archive` | tested on all OSes | `crates/nvmod-cli/tests/install.rs::a_plain_archive_is_placed_enabled_at_highest_priority_and_staged` |
-| Zip, 7z, tar and compressed tar archives are read in process | `mods.install.archive_formats` | tested on all OSes | `crates/nvmod-modinstall/src/extract.rs::every_supported_format_is_read_in_process_and_rar_is_not` |
+| Zip, 7z, rar, tar and compressed tar archives are read in process | `mods.install.archive_formats` | tested on all OSes | `crates/nvmod-modinstall/src/extract.rs::every_supported_format_is_told_from_its_first_bytes` |
 | A tar archive installs | `mods.install.tar` | tested on all OSes | `crates/nvmod-cli/tests/install.rs::a_tar_archive_installs_too` |
 | A folder installs like an archive and is left as it was | `mods.install.folder` | tested on all OSes | `crates/nvmod-cli/tests/install.rs::a_folder_is_installed_like_an_archive_and_left_as_it_was` |
 | A wrapper folder or a Data folder is stripped | `mods.install.wrapper_stripped` | tested on all OSes | `crates/nvmod-cli/tests/install.rs::a_wrapper_folder_and_a_data_folder_are_stripped` |
-| A RAR archive is refused with advice and nothing is written | `mods.install.rar_refused` | tested on all OSes | `crates/nvmod-cli/tests/install.rs::a_rar_archive_is_refused_with_advice_and_nothing_is_written` |
+| RAR4 and RAR5 archives are listed, extracted (a FOMOD read from inside) and hashed like zip and 7z | `mods.install.rar_archives` | tested on all OSes | `crates/nvmod-cli/tests/install.rs::a_damaged_rar_archive_is_refused_and_nothing_is_written`, `crates/nvmod-cli/tests/install.rs::a_fomod_inside_a_rar_archive_is_read_from_the_archive`, `crates/nvmod-cli/tests/install.rs::a_rar4_and_a_rar5_archive_install_like_a_zip`, `crates/nvmod-downloads/tests/library.rs::a_rar_archive_is_listed_and_hashed_like_any_other`, `crates/nvmod-modinstall/tests/in_process_archives.rs::rar_variants_extract_the_same_tree` |
 | A Nexus-named archive writes its provenance into meta.ini | `mods.install.nexus_provenance` | tested on all OSes | `crates/nvmod-cli/tests/install.rs::a_nexus_named_archive_writes_its_provenance_into_meta_ini` |
 | An existing Mod name is refused | `mods.install.duplicate_name_refused` | tested on all OSes | `crates/nvmod-cli/tests/install.rs::an_existing_mod_name_is_refused_and_nothing_changes` |
 | plugins.txt is written in the Windows code page, loadorder.txt in UTF-8 | `mods.install.plugin_lists_encoding` | tested on all OSes | `crates/nvmod-cli/tests/install.rs::plugins_txt_is_written_in_the_windows_code_page_and_loadorder_in_utf8` |
@@ -334,6 +334,7 @@ Generated on main by tally from `catalogue/` (docs/TESTING.md, "Feature catalogu
 | The pinned LOOT masterlist is fetched, verified, stored and used | `plugins.sort.pinned_masterlist` | tested on all OSes | `crates/nvmod-cli/tests/masterlist.rs::the_pinned_masterlist_is_fetched_verified_stored_and_used` |
 | A masterlist that does not match its checksum is not used | `plugins.sort.masterlist_checksum` | tested on all OSes | `crates/nvmod-cli/tests/masterlist.rs::a_masterlist_that_does_not_match_its_checksum_exits_3_and_is_not_used` |
 | A plugin's requirement on an extender is one error line, or a note on nv-rs | `plugins.sort.requirement_messages` | tested on all OSes | `crates/nvmod-cli/tests/sort_requirements.rs::on_nv_rs_a_built_in_extender_is_a_note_with_its_coverage_and_the_rest_keeps_its_message`, `crates/nvmod-cli/tests/sort_requirements.rs::on_vanilla_each_requirement_is_one_error_line_and_nothing_is_built_in` |
+| On nv-rs, a script extender the engine builds in is provided by the engine, however the masterlist asks for it | `plugins.sort.engine_provided_requirements` | tested on all OSes | `crates/nvmod-cli/tests/sort_requirements.rs::on_nv_rs_the_script_extender_the_engine_builds_in_is_provided_by_the_engine_however_it_is_asked_for`, `crates/nvmod-cli/tests/sort_requirements.rs::on_vanilla_the_masterlist_says_the_script_extender_is_missing_as_it_wrote` |
 | keep-order stamps the file times and leaves the order alone | `plugins.sort.keep_order` | tested on all OSes | `crates/nvmod-cli/tests/sort.rs::keep_order_stamps_the_times_and_leaves_the_order_alone` |
 | A sort reports each stage of loot-rs with counts | `plugins.sort.progress_stages` | tested on all OSes | `crates/nvmod-api/tests/jobs.rs::a_sort_reports_every_stage_with_counts_and_a_stable_label` |
 | A run fixes plugin times that do not follow the load order | `plugins.sort.run_fixes_times` | tested on all OSes | `crates/nvmod-cli/tests/sort.rs::run_fixes_plugin_times_that_do_not_follow_the_load_order_before_the_game_starts` |
