@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.23.0](https://github.com/JorisJonkers-dev/nvmod-rs/compare/v0.22.1...v0.23.0) (2026-12-10)
+
+
+### Features
+
+* **modinstall:** read RAR4 and RAR5 archives in process ([#331](https://github.com/JorisJonkers-dev/nvmod-rs/issues/331)) ([ccd7ea4](https://github.com/JorisJonkers-dev/nvmod-rs/commit/ccd7ea4f6c430f84d5d455b0db2725b70dcb0722))
+
+
+### Bug Fixes
+
+* **deps:** take loot-rs v0.11.2 ([#333](https://github.com/JorisJonkers-dev/nvmod-rs/issues/333)) ([a86d6b6](https://github.com/JorisJonkers-dev/nvmod-rs/commit/a86d6b6de75b720fe87804266b18e8ffd1ecc46b))
+* **deps:** update minor and patch dependencies, with serde_json 1.0.157 ([#321](https://github.com/JorisJonkers-dev/nvmod-rs/issues/321)) ([65acee6](https://github.com/JorisJonkers-dev/nvmod-rs/commit/65acee60b472fe61b82f728c26ad80cef76a3b40))
+* **deps:** update serde_json to 1.0.157 for RUSTSEC-2026-0649, -0650 and -0659 ([#322](https://github.com/JorisJonkers-dev/nvmod-rs/issues/322)) ([fee2d8b](https://github.com/JorisJonkers-dev/nvmod-rs/commit/fee2d8b9c7bb9fea146991c1c9f9ac85aae493ef))
+* **modinstall:** a FOMOD flag nothing set reads as empty, so value="" conditions match ([#332](https://github.com/JorisJonkers-dev/nvmod-rs/issues/332)) ([e6bb4c7](https://github.com/JorisJonkers-dev/nvmod-rs/commit/e6bb4c78cf1ed15f62cc07ef2530c97fe39cd504))
+* **sort:** on nv-rs, a script extender the engine builds in is provided by the engine ([#330](https://github.com/JorisJonkers-dev/nvmod-rs/issues/330)) ([133215a](https://github.com/JorisJonkers-dev/nvmod-rs/commit/133215ac281e7a0b2cc7e8258757feb15eff30e9))
+
 ## [0.22.1](https://github.com/JorisJonkers-dev/nvmod-rs/compare/v0.22.0...v0.22.1) (2026-12-01)
 
 
