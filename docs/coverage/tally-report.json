@@ -4,12 +4,12 @@
   "repo": "nvmod-rs",
   "results": true,
   "totals": {
-    "total": 300,
+    "total": 301,
     "missing": 0,
-    "implemented": 300,
-    "tagged": 299,
-    "passing": 299,
-    "covered": 266,
+    "implemented": 301,
+    "tagged": 300,
+    "passing": 300,
+    "covered": 267,
     "gated": 1,
     "not_applicable": 2,
     "deferred": 2
@@ -17,12 +17,12 @@
   "headline": {
     "title": "All areas",
     "counts": {
-      "total": 300,
+      "total": 301,
       "missing": 0,
-      "implemented": 300,
-      "tagged": 299,
-      "passing": 299,
-      "covered": 266,
+      "implemented": 301,
+      "tagged": 300,
+      "passing": 300,
+      "covered": 267,
       "gated": 1,
       "not_applicable": 2,
       "deferred": 2
@@ -2174,11 +2174,11 @@
             },
             {
               "id": "mods.install.archive_formats",
-              "title": "Zip, 7z, tar and compressed tar archives are read in process",
+              "title": "Zip, 7z, rar, tar and compressed tar archives are read in process",
               "origin": "ours",
               "state": "covered",
               "tests": [
-                "crates/nvmod-modinstall/src/extract.rs::every_supported_format_is_read_in_process_and_rar_is_not"
+                "crates/nvmod-modinstall/src/extract.rs::every_supported_format_is_told_from_its_first_bytes"
               ],
               "platforms": {
                 "linux": true,
@@ -2229,12 +2229,16 @@
               }
             },
             {
-              "id": "mods.install.rar_refused",
-              "title": "A RAR archive is refused with advice and nothing is written",
+              "id": "mods.install.rar_archives",
+              "title": "RAR4 and RAR5 archives are listed, extracted (a FOMOD read from inside) and hashed like zip and 7z",
               "origin": "ours",
               "state": "covered",
               "tests": [
-                "crates/nvmod-cli/tests/install.rs::a_rar_archive_is_refused_with_advice_and_nothing_is_written"
+                "crates/nvmod-cli/tests/install.rs::a_damaged_rar_archive_is_refused_and_nothing_is_written",
+                "crates/nvmod-cli/tests/install.rs::a_fomod_inside_a_rar_archive_is_read_from_the_archive",
+                "crates/nvmod-cli/tests/install.rs::a_rar4_and_a_rar5_archive_install_like_a_zip",
+                "crates/nvmod-downloads/tests/library.rs::a_rar_archive_is_listed_and_hashed_like_any_other",
+                "crates/nvmod-modinstall/tests/in_process_archives.rs::rar_variants_extract_the_same_tree"
               ],
               "platforms": {
                 "linux": true,
@@ -2822,12 +2826,12 @@
       "id": "plugins",
       "title": "Plugins and load order",
       "counts": {
-        "total": 25,
+        "total": 26,
         "missing": 0,
-        "implemented": 25,
-        "tagged": 25,
-        "passing": 25,
-        "covered": 25,
+        "implemented": 26,
+        "tagged": 26,
+        "passing": 26,
+        "covered": 26,
         "gated": 0,
         "not_applicable": 0,
         "deferred": 0
@@ -3027,12 +3031,12 @@
           "title": "Sorting the load order",
           "origin": "ours",
           "counts": {
-            "total": 13,
+            "total": 14,
             "missing": 0,
-            "implemented": 13,
-            "tagged": 13,
-            "passing": 13,
-            "covered": 13,
+            "implemented": 14,
+            "tagged": 14,
+            "passing": 14,
+            "covered": 14,
             "gated": 0,
             "not_applicable": 0,
             "deferred": 0
@@ -3158,6 +3162,21 @@
               "tests": [
                 "crates/nvmod-cli/tests/sort_requirements.rs::on_nv_rs_a_built_in_extender_is_a_note_with_its_coverage_and_the_rest_keeps_its_message",
                 "crates/nvmod-cli/tests/sort_requirements.rs::on_vanilla_each_requirement_is_one_error_line_and_nothing_is_built_in"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "plugins.sort.engine_provided_requirements",
+              "title": "On nv-rs, a script extender the engine builds in is provided by the engine, however the masterlist asks for it",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-cli/tests/sort_requirements.rs::on_nv_rs_the_script_extender_the_engine_builds_in_is_provided_by_the_engine_however_it_is_asked_for",
+                "crates/nvmod-cli/tests/sort_requirements.rs::on_vanilla_the_masterlist_says_the_script_extender_is_missing_as_it_wrote"
               ],
               "platforms": {
                 "linux": true,

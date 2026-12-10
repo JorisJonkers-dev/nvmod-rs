@@ -6,7 +6,7 @@ use nvmod_downloads::{
     Error, IdSource, InstalledMod, ListOptions, MatchedBy, MetaChange, State, change_meta,
     check_file_name, digests_of, installed_mods, list, show, trash,
 };
-use nvmod_testkit::{TempDir, write_file};
+use nvmod_testkit::{RarBuilder, RarFormat, TempDir, write_file};
 use nvmod_testkit::{covers, ids};
 use std::fs;
 use std::path::Path;
@@ -441,4 +441,36 @@ fn two_thousand_archives_list_quickly_without_hashing() {
     );
     // The ticket's budget is 2 s; the bound is generous so a loaded CI machine does not flake.
     assert!(took < Duration::from_secs(10), "listing took {took:?}");
+}
+
+/// A `.rar` is listed and hashed like a `.zip` or a `.7z`: the digests are those of the file's bytes.
+#[test]
+fn a_rar_archive_is_listed_and_hashed_like_any_other() {
+    covers(&[ids::mods::install::RAR_ARCHIVES]);
+    let dir = TempDir::new("dl-rar");
+    let d = dir.path();
+    let mut bytes = Vec::new();
+    for (format, name) in [
+        (RarFormat::Rar4, "Four-12-1-0-1700000000.rar"),
+        (RarFormat::Rar5, "Five-13-1-0-1700000000.rar"),
+    ] {
+        bytes = RarBuilder::new(format).file("Mod.esp", b"plugin").bytes();
+        write_file(d, name, &bytes);
+    }
+    let options = ListOptions {
+        unmatched_only: false,
+        hash: true,
+    };
+    let report = run_list(d, &[], options);
+    assert_eq!(report.archives.len(), 2);
+    let five = report
+        .archives
+        .iter()
+        .find(|a| a.file.starts_with("Five"))
+        .expect("the rar5 archive is listed");
+    assert_eq!(
+        five.sha256.as_deref(),
+        Some(digests_of(&bytes).sha256.as_str())
+    );
+    assert_eq!(five.md5.as_deref(), Some(digests_of(&bytes).md5.as_str()));
 }

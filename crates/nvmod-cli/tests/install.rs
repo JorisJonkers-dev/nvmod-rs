@@ -2,7 +2,9 @@
 //! `nvmod install` and `nvmod rollback`, run as a program against a scratch Instance made by `nvmod init`.
 //! Archives are built in code by the testkit; no mod data is used.
 
-use nvmod_testkit::{BaseBuilder, TarBuilder, TempDir, ZipBuilder, snapshot, write_file};
+use nvmod_testkit::{
+    BaseBuilder, RarBuilder, RarFormat, TarBuilder, TempDir, ZipBuilder, snapshot, write_file,
+};
 use nvmod_testkit::{covers, ids};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -297,8 +299,62 @@ fn a_tar_archive_installs_too() {
 }
 
 #[test]
-fn a_rar_archive_is_refused_with_advice_and_nothing_is_written() {
-    covers(&[ids::mods::install::RAR_REFUSED]);
+fn a_rar4_and_a_rar5_archive_install_like_a_zip() {
+    covers(&[ids::mods::install::RAR_ARCHIVES]);
+    for (format, name) in [(RarFormat::Rar4, "Four"), (RarFormat::Rar5, "Five")] {
+        let s = Scratch::new();
+        let archive = s.archive(&format!("{name}.rar"));
+        RarBuilder::new(format)
+            .file("Meshes/Rock.nif", b"rock")
+            .file(&format!("{name}.esp"), b"plugin")
+            .write(&archive);
+        let (code, _, err) = s.install(&archive, &[]);
+        assert_eq!(code, 0, "{err}");
+        let m = s.root().join("mods").join(name);
+        assert_eq!(std::fs::read(m.join("Meshes/Rock.nif")).unwrap(), b"rock");
+        assert!(
+            s.text("profiles/Default/modlist.txt")
+                .contains(&format!("+{name}"))
+        );
+        assert!(
+            s.text("profiles/Default/plugins.txt")
+                .contains(&format!("{name}.esp"))
+        );
+    }
+}
+
+#[test]
+fn a_fomod_inside_a_rar_archive_is_read_from_the_archive() {
+    covers(&[ids::mods::install::RAR_ARCHIVES]);
+    for format in [RarFormat::Rar4, RarFormat::Rar5] {
+        let s = Scratch::new();
+        let rar = s.archive("Synthetic.rar");
+        let mut builder = RarBuilder::new(format).file("fomod/ModuleConfig.xml", GROUPS.as_bytes());
+        for (name, data) in [
+            ("core/Core.esp", &b"core"[..]),
+            ("common/a.dds", b"common"),
+            ("quality/low.dds", b"low"),
+            ("quality/high.dds", b"high"),
+            ("docs.txt", b"docs"),
+            ("single.esp", b"single"),
+            ("hq.txt", b"hq"),
+        ] {
+            builder = builder.file(name, data);
+        }
+        builder.write(&rar);
+        let (code, report) = s.install_json(&rar, &[]);
+        assert_eq!(code, 0, "{report}");
+        let m = s.root().join("mods/Synthetic");
+        assert_eq!(std::fs::read(m.join("textures/q.dds")).unwrap(), b"high");
+        assert_eq!(std::fs::read(m.join("docs/docs.txt")).unwrap(), b"docs");
+        assert!(m.join("Core.esp").is_file() && m.join("Single.esp").is_file());
+        assert!(!m.join("fomod").exists());
+    }
+}
+
+#[test]
+fn a_damaged_rar_archive_is_refused_and_nothing_is_written() {
+    covers(&[ids::mods::install::RAR_ARCHIVES]);
     let s = Scratch::new();
     let archive = s.archive("Odd.rar");
     let mut bytes = b"Rar!\x1a\x07\x00".to_vec();
@@ -307,8 +363,7 @@ fn a_rar_archive_is_refused_with_advice_and_nothing_is_written() {
     let before = s.state();
     let (code, _, err) = s.install(&archive, &[]);
     assert_eq!(code, 2, "{err}");
-    assert!(err.contains("rar"), "{err}");
-    assert!(err.contains("Unpack it yourself"), "{err}");
+    assert!(err.contains("not a readable rar archive"), "{err}");
     assert_eq!(s.state(), before);
 }
 

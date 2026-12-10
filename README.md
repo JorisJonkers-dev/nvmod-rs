@@ -20,7 +20,7 @@ and a mod's installer asks its questions in the window.
 
 ## What it does for you
 
-- 📦 **Installs mods** from their .zip or .7z files, installers included.
+- 📦 **Installs mods** from their .zip, .7z or .rar files, installers included.
 - 🔀 **Turn mods on and off**, change which one wins, remove them, and undo any change.
 - ⚠️ **Finds problems**: two mods that change the same file, or a plugin that misses another one it needs.
 - 💾 **Backs up** your profiles and saves, and brings a profile over from Mod Organizer 2.

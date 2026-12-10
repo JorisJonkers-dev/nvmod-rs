@@ -11,7 +11,7 @@ status = "implemented"
 
 [[item]]
 id = "archive_formats"
-title = "Zip, 7z, tar and compressed tar archives are read in process"
+title = "Zip, 7z, rar, tar and compressed tar archives are read in process"
 status = "implemented"
 
 [[item]]
@@ -30,8 +30,9 @@ title = "A wrapper folder or a Data folder is stripped"
 status = "implemented"
 
 [[item]]
-id = "rar_refused"
-title = "A RAR archive is refused with advice and nothing is written"
+id = "rar_archives"
+title = "RAR4 and RAR5 archives are listed, extracted (a FOMOD read from inside) and hashed like zip and 7z"
+aliases = ["mods.install.rar_refused"]
 status = "implemented"
 
 [[item]]

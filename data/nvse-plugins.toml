@@ -54,11 +54,15 @@ category = "script-extender"
 name = "AnhNVSE"
 dll = "AnhNVSE.dll"
 
+[plugin.provided_by.nv-rs]
+kind = "builtin-partial"
+extender = "anh-nvse"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
 verified = true
-note = "dll and ini names observed; compatibility facts not recorded"
+note = "dll and ini names observed; compatibility facts not recorded; provided_by.nv-rs from nv-rs's .fork/capabilities.json (extender `anh-nvse`, built in crates/anh-nvse), read 2026-12-09; the coverage is read at run time"
 
 [[plugin]]
 id = "audio-region-fix"
@@ -337,11 +341,15 @@ dll = "johnnyguitar.dll"
 ini = ["JohnnyGuitar.ini"]
 nexus_mod_id = 66927
 
+[plugin.provided_by.nv-rs]
+kind = "builtin-partial"
+extender = "johnnyguitar"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/plans/mod-update-checklist.md of NV-Linux-Modding"
 verified_on = "2026-11-14"
 verified = true
-note = "dll and ini names observed; compatibility facts not recorded"
+note = "dll and ini names observed; compatibility facts not recorded; provided_by.nv-rs from nv-rs's .fork/capabilities.json (extender `johnnyguitar`, built in crates/jg), read 2026-12-09; the coverage is read at run time"
 
 [[plugin]]
 id = "knvse"
@@ -349,11 +357,15 @@ category = "script-extender"
 name = "kNVSE Animation Plugin"
 dll = "kNVSE.dll"
 
+[plugin.provided_by.nv-rs]
+kind = "builtin-partial"
+extender = "knvse"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
 verified = true
-note = "dll and ini names observed; compatibility facts not recorded"
+note = "dll and ini names observed; compatibility facts not recorded; provided_by.nv-rs from nv-rs's .fork/capabilities.json (extender `knvse`, built in crates/knvse), read 2026-12-09; the coverage is read at run time"
 
 [[plugin]]
 id = "lod-fixes"
@@ -527,11 +539,15 @@ dll = "ShowOffNVSE.dll"
 ini = ["ShowOffNVSE.ini"]
 nexus_mod_id = 72541
 
+[plugin.provided_by.nv-rs]
+kind = "builtin-partial"
+extender = "showoff"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/plans/mod-update-checklist.md of NV-Linux-Modding"
 verified_on = "2026-11-14"
 verified = true
-note = "dll and ini names observed; compatibility facts not recorded"
+note = "dll and ini names observed; compatibility facts not recorded; provided_by.nv-rs from nv-rs's .fork/capabilities.json (extender `showoff`, built in crates/showoff), read 2026-12-09; the coverage is read at run time"
 
 [[plugin]]
 id = "sup-nvse"
@@ -564,11 +580,15 @@ name = "TTW NVSE"
 dll = "ttw_nvse.dll"
 ini = ["TTW.ini"]
 
+[plugin.provided_by.nv-rs]
+kind = "builtin-partial"
+extender = "ttw-nvse"
+
 [plugin.provenance]
 source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
 verified_on = "2026-11-14"
 verified = true
-note = "dll and ini names observed; compatibility facts not recorded"
+note = "dll and ini names observed; compatibility facts not recorded; provided_by.nv-rs from nv-rs's .fork/capabilities.json (extender `ttw-nvse`, built in crates/ttw-nvse), read 2026-12-09; the coverage is read at run time"
 
 [[plugin]]
 id = "ui-organizer"

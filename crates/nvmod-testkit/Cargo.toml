@@ -9,6 +9,8 @@ publish.workspace = true
 description = "Builds synthetic PE files and MO2 instances in code, so no real game or mod file is ever needed."
 
 [dependencies]
+# The writer half of the pure-Rust rar crate, to build synthetic rar archives (no rar tool, no committed fixture).
+rars = { version = "0.13.2", default-features = false, features = ["write"] }
 
 [target.'cfg(windows)'.dependencies]
 winapi-util = "0.1.11"
