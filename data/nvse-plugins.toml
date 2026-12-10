@@ -701,7 +701,7 @@ note = "id as stated by the update checklist, which marks some IDs unverified"
 
 [[mod]]
 name = "Goodies"
-nexus_mod_id = 91028
+nexus_mod_id = 91038
 
 [mod.provenance]
 source = "docs/plans/mod-update-checklist.md of NV-Linux-Modding"

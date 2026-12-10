@@ -296,7 +296,7 @@ fn the_known_mac_ten_id_mismatch_is_found() {
     let game = healthy_game();
     let b = builder(&game)
         .mod_dir(ModSpec::new("MAC-TEN").nexus(10, "14.5"))
-        .mod_dir(ModSpec::new("Goodies").nexus(91028, "2.4"))
+        .mod_dir(ModSpec::new("Goodies").nexus(91038, "2.4"))
         .mod_dir(ModSpec::new("LODIFY"))
         .mod_dir(ModSpec::new("MCM Extender").nexus(93642, "1.6"))
         .profile(
