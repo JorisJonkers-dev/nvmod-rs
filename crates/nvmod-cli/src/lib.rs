@@ -30,6 +30,7 @@ mod sort;
 mod stage;
 mod target;
 mod tools;
+mod trash;
 mod verify;
 
 pub use logging::{begin as begin_run_log, run_logged};
@@ -80,7 +81,7 @@ const HELP: &str = "nvmod: install, check and verify the NVSE ecosystem for Fall
                               --interactive to be asked again with the saved choices ticked
   nvmod rollback --instance <dir> [--json]
                               undo the last install, sort or mods change: restore the profile files (an install also
-                              removes the Mod)
+                              removes the Mod). A change can be undone for a limited time: see `nvmod trash`
   nvmod sort --instance <dir> [--profile <name>] (--masterlist <file> | --fetch-masterlist) [--mode full|minimal]
                 [--apply] [--json]
                               compute the Load order with loot-rs from the Staging tree and print it; with
@@ -137,7 +138,7 @@ const HELP: &str = "nvmod: install, check and verify the NVSE ecosystem for Fall
                               --hash, SHA-256 and MD5 (cached by size and time); --unmatched lists the archives
                               with no Mod and the Mods with no archive; install is `nvmod install` on the archive
                               plus the .meta marked installed; hide and unhide edit only the .meta; forget moves
-                              the archive and its .meta to .nvmod/trash/downloads (nothing is deleted); no network
+                              the archive and its .meta to .nvmod/trash/downloads (kept 14 days, see `nvmod trash`); no network
   nvmod conflicts --instance <dir> [--profile <name>] [--mod <name>] [--archives] [--json]
                               the file-level conflicts of a profile (read only): who wins each contested path,
                               and per Mod whether it overwrites, is overwritten, is mixed or redundant;
@@ -216,6 +217,18 @@ const HELP: &str = "nvmod: install, check and verify the NVSE ecosystem for Fall
                               the co-save unless --force, and never over a different file), check each save's
                               plugin list against the profile (exit 1 when one needs a plugin that is not active),
                               or print the checksums that `nvmod run` compares before and after a launch
+  nvmod trash --instance <dir> [--keep <n>] [--days <n>] [--json]
+  nvmod trash clean --instance <dir> [--keep <n>] [--days <n>] [--dry-run] [--json]
+  nvmod trash empty --instance <dir> [--dry-run] [--json]
+                              what a change removes or replaces (a Mod, a Profile, a download, Overwrite files) is
+                              kept in .nvmod/trash for `nvmod rollback`, for a limited time: the newest 20 changes
+                              of each profile and every change of the last 14 days are kept, older ones are removed
+                              with their trash after the next change (set keep_entries and keep_days in
+                              .nvmod/retention.json); a deleted profile is kept 14 days. Without a word: the size of the trash and what that pass
+                              would remove (changes nothing); clean runs the pass now (--keep and --days for this
+                              run); empty removes the whole trash, and of each profile the changes up to the last
+                              one that has files there, which can then no longer be rolled back. A change still
+                              in progress is never touched
   nvmod target <vanilla|nv-rs> --instance <dir>
                               choose what the Instance runs on (the Doctor checks xNVSE's DLL on vanilla)
   nvmod verify --instance <dir> [--profile <name>] [--masterlist <file>] [--catalog <file>] [--proton <program>]
@@ -425,6 +438,7 @@ fn dispatch(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> u8 {
         Some("sweep") => overwrite::run_sweep(&args[1..], out, err),
         Some("saves") => saves::run(&args[1..], out, err),
         Some("target") => target::run(&args[1..], out, err),
+        Some("trash") => trash::run(&args[1..], out, err),
         Some("verify") => verify::run(&args[1..], out, err),
         Some("exec") => exec::run(&args[1..], out, err),
         Some("run") => run::run(&args[1..], out, err),

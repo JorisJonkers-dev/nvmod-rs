@@ -16,7 +16,7 @@
 //! * [`JobError`] has a stable [`ErrorKind`], a plain summary and [`JobError::copy_text`]. It never holds a command
 //!   line.
 //! * Nothing here prints or ends the process. The `nvmod` subcommands `mods list|enable|disable|reorder`, `sort`,
-//!   `saves list`, `downloads list|show|install|hide|unhide|forget`, `doctor`, `conflicts`, `tree` and `run --dry-run` are wrappers over these jobs.
+//!   `saves list`, `downloads list|show|install|hide|unhide|forget`, `doctor`, `conflicts`, `tree`, `trash` and `run --dry-run` are wrappers over these jobs.
 //!
 //! The jobs:
 //!
@@ -61,6 +61,7 @@
 //! | [`target::set`] | [`target::SetRequest`] | [`target::SetOutput`] |
 //! | [`conflicts::report`] | [`conflicts::ReportRequest`] | [`conflicts::ReportOutput`] |
 //! | [`tree::show`] | [`tree::TreeRequest`] | [`tree::TreeOutput`] |
+//! | [`trash::pass`] | [`trash::PassRequest`] | [`trash::Report`] |
 //!
 //! [`API_VERSION`] is the version of this API: the nvmod release version, which every release's tag and notes
 //! carry. While it is 0.x a minor release may change the API and a patch release does not.
@@ -85,6 +86,7 @@ pub mod sort_apply;
 pub mod sort_requirements;
 pub mod stage;
 pub mod target;
+pub mod trash;
 pub mod tree;
 pub mod verify;
 

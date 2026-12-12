@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The journal and the backups of an install, under `<instance>/.nvmod/journal/<id>/`: `journal.json` and a copy
 //! of the three profile files as they were. `nvmod rollback` undoes the newest install that is not undone yet.
+//! Entries and the trash they own are kept for a limited time and then removed: see [`retention`].
+
+pub mod retention;
 
 use nvmod_instance::{INSTANCE_FILE, KIND_MIGRATE, NvmodInstance};
 use nvmod_stage::Options;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -441,14 +443,17 @@ fn undo_ops(instance: &NvmodInstance, journal: &Journal, root: &Path) -> Result<
     Ok(())
 }
 
-/// Mark the install complete.
+/// Mark the install complete, then run the retention pass ([`retention::after_change`]), which removes the
+/// entries that are no longer kept with their trash. A failure of that pass is logged and does not fail this.
 ///
 /// # Errors
 /// The journal could not be written.
 pub fn complete(instance: &NvmodInstance, entry: &Entry) -> Result<(), String> {
     let mut journal = entry.journal.clone();
     "complete".clone_into(&mut journal.status);
-    save(&journal_root(instance).join(&entry.id), &journal)
+    save(&journal_root(instance).join(&entry.id), &journal)?;
+    retention::after_change(instance);
+    Ok(())
 }
 
 /// Put the Instance back as the journal says it was, and mark the journal rolled back.
@@ -593,9 +598,12 @@ pub fn list(instance: &NvmodInstance, profile: &str) -> Vec<EntrySummary> {
 /// Load a journal entry by id.
 ///
 /// # Errors
-/// A reason, when the journal file is missing or cannot be parsed.
+/// A reason, when the journal file is missing (it never existed, or the retention removed it) or cannot be parsed.
 pub fn load(instance: &NvmodInstance, id: &str) -> Result<Entry, String> {
     let path = journal_root(instance).join(id).join("journal.json");
+    if !path.exists() {
+        return Err(retention::gone(instance, id));
+    }
     let journal = read_journal(&path)?;
     Ok(Entry {
         id: journal.id.clone(),
@@ -637,35 +645,30 @@ pub fn rollback_profile(
     )))
 }
 
-/// Keep the `keep_per_profile` newest entries for each profile and remove the rest.
+/// Keep the `keep_per_profile` newest entries for each profile and remove the rest, each with its trash folder,
+/// whatever their age: one retention pass ([`retention::pass`]) that keeps nothing for its age alone. An entry
+/// that is still in progress is never removed.
 ///
 /// # Errors
-/// A reason, when a journal directory could not be removed.
+/// A reason, when a journal or trash folder could not be removed.
 pub fn prune(instance: &NvmodInstance, keep_per_profile: usize) -> Result<(), String> {
-    let root = journal_root(instance);
-    let mut ids = read_ids(instance);
-    ids.sort();
-    let mut kept: HashMap<String, usize> = HashMap::new();
-    for id in ids.into_iter().rev() {
-        let path = root.join(&id).join("journal.json");
-        let Ok(journal) = read_journal(&path) else {
-            continue;
-        };
-        let count = kept.entry(journal.profile).or_insert(0);
-        if *count < keep_per_profile {
-            *count += 1;
-        } else {
-            fs::remove_dir_all(root.join(&id))
-                .map_err(|e| format!("{}: {e}", root.join(&id).display()))?;
-        }
+    let policy = retention::Policy {
+        keep_entries: keep_per_profile,
+        keep_days: 0,
+    };
+    let now = retention::now_ms();
+    let report = retention::pass(instance, retention::Mode::Retain(policy), now, false);
+    match report.failures.first() {
+        Some(why) => Err(why.clone()),
+        None => Ok(()),
     }
-    Ok(())
 }
 
 /// Roll back every completed entry of `profile` that is newer than `id`, newest first.
 ///
 /// # Errors
-/// `Refused` when `id` does not exist or does not belong to `profile`; `Failed` when a restore step fails.
+/// `Refused` when `id` does not exist (the reason says when the retention removed it) or does not belong to
+/// `profile`; `Failed` when a restore step fails.
 pub fn restore_to(
     instance: &NvmodInstance,
     profile: &str,
@@ -720,9 +723,13 @@ pub fn restore_to(
 /// counts as applied again: [`restore_to`] and [`rollback_profile`] can roll it back.
 ///
 /// # Errors
-/// `Refused` when the entry is not rolled back; `Failed` when the journal could not be written.
+/// `Refused` when the entry is not rolled back or is gone (the reason says when the retention removed it);
+/// `Failed` when the journal could not be read or written.
 pub fn redo(instance: &NvmodInstance, id: &str) -> Result<(), RollbackError> {
     let path = journal_root(instance).join(id).join("journal.json");
+    if !path.exists() {
+        return Err(RollbackError::Refused(retention::gone(instance, id)));
+    }
     let mut journal = read_journal(&path)
         .map_err(|e| RollbackError::Failed(format!("{}: {e}", path.display())))?;
     if journal.status != "rolled-back" {

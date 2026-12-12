@@ -3,7 +3,8 @@
 //!
 //! Each change is journaled as kind `profile` under `.nvmod/journal/<id>/`, so `nvmod rollback` undoes it: a copy
 //! is removed again, a renamed Profile gets its old name back, and a deleted Profile (its folder moves to
-//! `.nvmod/trash/<id>/profiles/`, nothing is deleted) comes back with every file. The Mods are never touched, and
+//! `.nvmod/trash/<id>/profiles/`, where the retention of the journal keeps it for a limited time) comes back with
+//! every file. The Mods are never touched, and
 //! the Profile that is active (see `NvmodInstance::active_profile`) can be neither renamed nor deleted.
 
 use crate::journal::{self, Entry};

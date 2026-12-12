@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "safety.retention"
+title = "Retention of the trash and the journal"
+origin = "ours"
+
+[[item]]
+id = "kept_rolls_back"
+title = "A change inside the window still rolls back byte for byte after a pass"
+status = "implemented"
+
+[[item]]
+id = "removed_with_trash"
+title = "A change outside the window is removed with its trash folder"
+status = "implemented"
+
+[[item]]
+id = "deleted_profile"
+title = "The changes of a Profile that no longer exists are kept by their age alone"
+status = "implemented"
+
+[[item]]
+id = "removed_refused"
+title = "Rollback, restore and redo of a removed change are refused in plain words"
+status = "implemented"
+
+[[item]]
+id = "orphan_trash"
+title = "A trash folder without a journal entry is removed"
+status = "implemented"
+
+[[item]]
+id = "downloads_by_age"
+title = "A forgotten download is removed once it is older than the window"
+status = "implemented"
+
+[[item]]
+id = "running_untouched"
+title = "A change still in progress is never touched, and neither is its trash"
+status = "implemented"
+
+[[item]]
+id = "only_trash_and_journal"
+title = "A pass removes nothing outside .nvmod/trash and .nvmod/journal"
+status = "implemented"
+
+[[item]]
+id = "automatic"
+title = "The pass runs by itself after a completed change"
+status = "implemented"
+
+[[item]]
+id = "skips_walk"
+title = "The automatic pass skips the walk while nothing can be old enough"
+status = "implemented"
+
+[[item]]
+id = "failure_never_fails_change"
+title = "A failure of the automatic pass does not fail the change"
+status = "implemented"
+
+[[item]]
+id = "policy_file"
+title = ".nvmod/retention.json sets how many changes and days are kept"
+status = "implemented"
+
+[[item]]
+id = "report_dry_run"
+title = "nvmod trash reports the size and what a pass would remove, and changes nothing"
+status = "implemented"
+
+[[item]]
+id = "clean"
+title = "nvmod trash clean runs the pass now"
+status = "implemented"
+
+[[item]]
+id = "empty"
+title = "nvmod trash empty removes the whole trash and the changes that owned it"
+status = "implemented"
+
+[[item]]
+id = "api_job"
+title = "The trash job reports the size, cleans and empties for a program that links nvmod"
+status = "implemented"
