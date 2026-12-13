@@ -4,12 +4,12 @@
   "repo": "nvmod-rs",
   "results": true,
   "totals": {
-    "total": 301,
+    "total": 317,
     "missing": 0,
-    "implemented": 301,
-    "tagged": 300,
-    "passing": 300,
-    "covered": 267,
+    "implemented": 317,
+    "tagged": 316,
+    "passing": 316,
+    "covered": 283,
     "gated": 1,
     "not_applicable": 2,
     "deferred": 2
@@ -17,12 +17,12 @@
   "headline": {
     "title": "All areas",
     "counts": {
-      "total": 301,
+      "total": 317,
       "missing": 0,
-      "implemented": 301,
-      "tagged": 300,
-      "passing": 300,
-      "covered": 267,
+      "implemented": 317,
+      "tagged": 316,
+      "passing": 316,
+      "covered": 283,
       "gated": 1,
       "not_applicable": 2,
       "deferred": 2
@@ -3650,12 +3650,12 @@
       "id": "safety",
       "title": "Backups, saves and import",
       "counts": {
-        "total": 28,
+        "total": 44,
         "missing": 0,
-        "implemented": 28,
-        "tagged": 28,
-        "passing": 28,
-        "covered": 24,
+        "implemented": 44,
+        "tagged": 44,
+        "passing": 44,
+        "covered": 40,
         "gated": 0,
         "not_applicable": 0,
         "deferred": 0
@@ -3914,6 +3914,281 @@
               "state": "covered",
               "tests": [
                 "crates/nvmod-cli/tests/profile_ops.rs::an_imported_profile_can_be_copied_renamed_and_selected_and_mo2_is_untouched"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "safety.retention",
+          "title": "Retention of the trash and the journal",
+          "origin": "ours",
+          "counts": {
+            "total": 16,
+            "missing": 0,
+            "implemented": 16,
+            "tagged": 16,
+            "passing": 16,
+            "covered": 16,
+            "gated": 0,
+            "not_applicable": 0,
+            "deferred": 0
+          },
+          "items": [
+            {
+              "id": "safety.retention.kept_rolls_back",
+              "title": "A change inside the window still rolls back byte for byte after a pass",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-cli/tests/trash.rs::a_change_inside_the_window_still_rolls_back_after_a_pass",
+                "crates/nvmod-journal/tests/retention.rs::a_kept_change_still_rolls_back_byte_for_byte_after_a_pass"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "safety.retention.removed_with_trash",
+              "title": "A change outside the window is removed with its trash folder",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-cli/tests/trash.rs::a_change_outside_the_window_is_gone_with_its_trash",
+                "crates/nvmod-journal/tests/retention.rs::a_change_younger_than_the_window_is_kept_beyond_the_newest_n",
+                "crates/nvmod-journal/tests/retention.rs::a_removed_change_takes_its_trash_folder_with_it",
+                "crates/nvmod-journal/tests/retention.rs::the_newest_n_of_each_profile_are_kept_whatever_their_age"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "safety.retention.deleted_profile",
+              "title": "The changes of a Profile that no longer exists are kept by their age alone",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-cli/tests/trash.rs::a_deleted_profile_leaves_the_trash_after_the_window",
+                "crates/nvmod-journal/tests/retention.rs::a_young_change_of_a_profile_that_no_longer_exists_is_kept",
+                "crates/nvmod-journal/tests/retention.rs::the_changes_of_a_profile_that_no_longer_exists_are_kept_by_age_alone"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "safety.retention.removed_refused",
+              "title": "Rollback, restore and redo of a removed change are refused in plain words",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-cli/tests/trash.rs::rollback_after_the_change_was_removed_is_refused",
+                "crates/nvmod-journal/tests/retention.rs::an_id_that_nvmod_never_made_is_simply_unknown",
+                "crates/nvmod-journal/tests/retention.rs::loading_a_removed_change_says_it_is_no_longer_kept",
+                "crates/nvmod-journal/tests/retention.rs::redo_of_a_removed_change_is_refused_in_plain_words",
+                "crates/nvmod-journal/tests/retention.rs::restore_to_a_removed_change_is_refused_in_plain_words",
+                "crates/nvmod-journal/tests/retention.rs::rollback_with_every_change_removed_has_nothing_to_roll_back"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "safety.retention.orphan_trash",
+              "title": "A trash folder without a journal entry is removed",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-journal/tests/retention.rs::a_trash_folder_without_a_journal_entry_is_removed"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "safety.retention.downloads_by_age",
+              "title": "A forgotten download is removed once it is older than the window",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-cli/tests/trash.rs::a_forgotten_download_is_removed_by_a_change_after_the_window",
+                "crates/nvmod-journal/tests/retention.rs::a_forgotten_download_older_than_the_window_is_removed",
+                "crates/nvmod-journal/tests/retention.rs::a_forgotten_download_younger_than_the_window_is_kept"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "safety.retention.running_untouched",
+              "title": "A change still in progress is never touched, and neither is its trash",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-journal/tests/retention.rs::a_change_still_in_progress_is_never_touched_and_neither_is_its_trash",
+                "crates/nvmod-journal/tests/retention.rs::a_journal_that_cannot_be_read_is_left_alone_with_its_trash",
+                "crates/nvmod-journal/tests/retention.rs::emptying_the_trash_leaves_a_change_in_progress_alone"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "safety.retention.only_trash_and_journal",
+              "title": "A pass removes nothing outside .nvmod/trash and .nvmod/journal",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-journal/tests/retention.rs::a_pass_removes_nothing_outside_the_trash_and_the_journal"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "safety.retention.automatic",
+              "title": "The pass runs by itself after a completed change",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-cli/tests/trash.rs::a_later_change_removes_what_is_outside_the_window_by_itself",
+                "crates/nvmod-journal/tests/retention.rs::completing_a_change_runs_the_pass"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "safety.retention.skips_walk",
+              "title": "The automatic pass skips the walk while nothing can be old enough",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-journal/tests/retention.rs::a_changed_policy_makes_the_automatic_pass_walk_at_once",
+                "crates/nvmod-journal/tests/retention.rs::the_automatic_pass_skips_the_walk_until_something_can_be_old_enough",
+                "crates/nvmod-journal/tests/retention.rs::the_automatic_pass_walks_again_once_a_kept_change_reaches_the_window",
+                "crates/nvmod-journal/tests/retention.rs::the_automatic_pass_walks_at_most_once_an_hour_while_old_changes_are_kept_by_number"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "safety.retention.failure_never_fails_change",
+              "title": "A failure of the automatic pass does not fail the change",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-journal/tests/retention.rs::a_failure_of_the_automatic_pass_does_not_fail_the_change",
+                "crates/nvmod-journal/tests/retention.rs::the_pass_reports_what_it_could_not_do"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "safety.retention.policy_file",
+              "title": ".nvmod/retention.json sets how many changes and days are kept",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-cli/tests/trash.rs::a_later_change_removes_what_is_outside_the_window_by_itself",
+                "crates/nvmod-journal/tests/retention.rs::retention_json_sets_the_numbers_and_a_missing_key_keeps_its_default",
+                "crates/nvmod-journal/tests/retention.rs::the_defaults_are_twenty_changes_and_fourteen_days"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "safety.retention.report_dry_run",
+              "title": "nvmod trash reports the size and what a pass would remove, and changes nothing",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-cli/tests/trash.rs::clean_with_dry_run_changes_nothing",
+                "crates/nvmod-cli/tests/trash.rs::trash_reports_the_size_and_what_a_pass_would_remove_and_changes_nothing",
+                "crates/nvmod-cli/tests/trash.rs::trash_says_in_words_how_long_a_change_is_kept",
+                "crates/nvmod-journal/tests/retention.rs::a_dry_run_reports_what_would_go_and_changes_nothing"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "safety.retention.clean",
+              "title": "nvmod trash clean runs the pass now",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-cli/tests/trash.rs::a_change_outside_the_window_is_gone_with_its_trash",
+                "crates/nvmod-cli/tests/trash.rs::a_command_line_that_trash_does_not_understand_exits_5",
+                "crates/nvmod-cli/tests/trash.rs::trash_on_a_folder_that_is_not_an_instance_is_refused"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "safety.retention.empty",
+              "title": "nvmod trash empty removes the whole trash and the changes that owned it",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-cli/tests/trash.rs::empty_removes_the_whole_trash_and_the_change_that_owned_it",
+                "crates/nvmod-journal/tests/retention.rs::emptying_removes_every_trash_folder_and_the_changes_up_to_the_last_one_with_files"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "safety.retention.api_job",
+              "title": "The trash job reports the size, cleans and empties for a program that links nvmod",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-api/tests/trash.rs::a_cancelled_trash_job_is_a_result_and_removes_nothing",
+                "crates/nvmod-api/tests/trash.rs::a_folder_that_is_not_an_instance_is_refused",
+                "crates/nvmod-api/tests/trash.rs::a_report_gives_the_size_of_the_trash_and_what_would_go_and_changes_nothing",
+                "crates/nvmod-api/tests/trash.rs::a_request_with_only_the_instance_is_a_report",
+                "crates/nvmod-api/tests/trash.rs::clean_removes_the_change_outside_the_window_with_its_trash",
+                "crates/nvmod-api/tests/trash.rs::empty_removes_the_trash_whatever_its_age"
               ],
               "platforms": {
                 "linux": true,

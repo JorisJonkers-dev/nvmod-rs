@@ -4,7 +4,7 @@ Generated on main by tally from `catalogue/` (docs/TESTING.md, "Feature catalogu
 
 | | Built | Has a test | Tested on some OSes | Tested on all OSes | Not built yet | Needs the game to test | Not needed |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Total** | 301/301 | 300 | 300 | 267 | 0 | 1 | 4 |
+| **Total** | 317/317 | 316 | 316 | 283 | 0 | 1 | 4 |
 | **Library and command line** | 21/21 | 21 | 21 | 19 | 0 | 0 | 1 |
 | The nvmod command (`api.cli`) | 11/11 | 11 | 11 | 9 | 0 | 0 | 1 |
 | The nvmod-api jobs (`api.jobs`) | 10/10 | 10 | 10 | 10 | 0 | 0 | 0 |
@@ -34,9 +34,10 @@ Generated on main by tally from `catalogue/` (docs/TESTING.md, "Feature catalogu
 | Starting the game and other programs (`run.launch`) | 11/11 | 10 | 10 | 1 | 0 | 1 | 0 |
 | Placing a Profile in the game's prefix (`run.prefix`) | 10/10 | 10 | 10 | 10 | 0 | 0 | 0 |
 | Programs registry (`run.registry`) | 3/3 | 3 | 3 | 1 | 0 | 0 | 0 |
-| **Backups, saves and import** | 28/28 | 28 | 28 | 24 | 0 | 0 | 0 |
+| **Backups, saves and import** | 44/44 | 44 | 44 | 40 | 0 | 0 | 0 |
 | Profile backups (`safety.backup`) | 9/9 | 9 | 9 | 9 | 0 | 0 | 0 |
 | Importing from Mod Organizer 2 (`safety.import`) | 7/7 | 7 | 7 | 6 | 0 | 0 | 0 |
+| Retention of the trash and the journal (`safety.retention`) | 16/16 | 16 | 16 | 16 | 0 | 0 | 0 |
 | Saves (`safety.saves`) | 7/7 | 7 | 7 | 7 | 0 | 0 | 0 |
 | Undo and interruption (`safety.undo`) | 5/5 | 5 | 5 | 2 | 0 | 0 | 0 |
 | **Staging tree and conflicts** | 30/30 | 30 | 30 | 29 | 0 | 0 | 0 |
@@ -404,6 +405,27 @@ Generated on main by tally from `catalogue/` (docs/TESTING.md, "Feature catalogu
 | Mods are hard linked unless copying is asked for | `safety.import.hard_links` | tested on some OSes | `crates/nvmod-cli/tests/import_mo2.rs::mods_are_hard_linked_unless_copying_is_asked_for` |
 | The imported Instance stages and passes the Doctor | `safety.import.imported_instance_works` | tested on all OSes | `crates/nvmod-cli/tests/import_mo2.rs::the_imported_instance_stages_and_passes_the_doctor` |
 | The Mod Organizer folder is never touched | `safety.import.mo2_untouched` | tested on all OSes | `crates/nvmod-cli/tests/profile_ops.rs::an_imported_profile_can_be_copied_renamed_and_selected_and_mo2_is_untouched` |
+
+### Retention of the trash and the journal (`safety.retention`)
+
+| Feature | Id | State | Tests |
+| --- | --- | --- | --- |
+| A change inside the window still rolls back byte for byte after a pass | `safety.retention.kept_rolls_back` | tested on all OSes | `crates/nvmod-cli/tests/trash.rs::a_change_inside_the_window_still_rolls_back_after_a_pass`, `crates/nvmod-journal/tests/retention.rs::a_kept_change_still_rolls_back_byte_for_byte_after_a_pass` |
+| A change outside the window is removed with its trash folder | `safety.retention.removed_with_trash` | tested on all OSes | `crates/nvmod-cli/tests/trash.rs::a_change_outside_the_window_is_gone_with_its_trash`, `crates/nvmod-journal/tests/retention.rs::a_change_younger_than_the_window_is_kept_beyond_the_newest_n`, `crates/nvmod-journal/tests/retention.rs::a_removed_change_takes_its_trash_folder_with_it`, `crates/nvmod-journal/tests/retention.rs::the_newest_n_of_each_profile_are_kept_whatever_their_age` |
+| The changes of a Profile that no longer exists are kept by their age alone | `safety.retention.deleted_profile` | tested on all OSes | `crates/nvmod-cli/tests/trash.rs::a_deleted_profile_leaves_the_trash_after_the_window`, `crates/nvmod-journal/tests/retention.rs::a_young_change_of_a_profile_that_no_longer_exists_is_kept`, `crates/nvmod-journal/tests/retention.rs::the_changes_of_a_profile_that_no_longer_exists_are_kept_by_age_alone` |
+| Rollback, restore and redo of a removed change are refused in plain words | `safety.retention.removed_refused` | tested on all OSes | `crates/nvmod-cli/tests/trash.rs::rollback_after_the_change_was_removed_is_refused`, `crates/nvmod-journal/tests/retention.rs::an_id_that_nvmod_never_made_is_simply_unknown`, `crates/nvmod-journal/tests/retention.rs::loading_a_removed_change_says_it_is_no_longer_kept`, `crates/nvmod-journal/tests/retention.rs::redo_of_a_removed_change_is_refused_in_plain_words`, `crates/nvmod-journal/tests/retention.rs::restore_to_a_removed_change_is_refused_in_plain_words`, `crates/nvmod-journal/tests/retention.rs::rollback_with_every_change_removed_has_nothing_to_roll_back` |
+| A trash folder without a journal entry is removed | `safety.retention.orphan_trash` | tested on all OSes | `crates/nvmod-journal/tests/retention.rs::a_trash_folder_without_a_journal_entry_is_removed` |
+| A forgotten download is removed once it is older than the window | `safety.retention.downloads_by_age` | tested on all OSes | `crates/nvmod-cli/tests/trash.rs::a_forgotten_download_is_removed_by_a_change_after_the_window`, `crates/nvmod-journal/tests/retention.rs::a_forgotten_download_older_than_the_window_is_removed`, `crates/nvmod-journal/tests/retention.rs::a_forgotten_download_younger_than_the_window_is_kept` |
+| A change still in progress is never touched, and neither is its trash | `safety.retention.running_untouched` | tested on all OSes | `crates/nvmod-journal/tests/retention.rs::a_change_still_in_progress_is_never_touched_and_neither_is_its_trash`, `crates/nvmod-journal/tests/retention.rs::a_journal_that_cannot_be_read_is_left_alone_with_its_trash`, `crates/nvmod-journal/tests/retention.rs::emptying_the_trash_leaves_a_change_in_progress_alone` |
+| A pass removes nothing outside .nvmod/trash and .nvmod/journal | `safety.retention.only_trash_and_journal` | tested on all OSes | `crates/nvmod-journal/tests/retention.rs::a_pass_removes_nothing_outside_the_trash_and_the_journal` |
+| The pass runs by itself after a completed change | `safety.retention.automatic` | tested on all OSes | `crates/nvmod-cli/tests/trash.rs::a_later_change_removes_what_is_outside_the_window_by_itself`, `crates/nvmod-journal/tests/retention.rs::completing_a_change_runs_the_pass` |
+| The automatic pass skips the walk while nothing can be old enough | `safety.retention.skips_walk` | tested on all OSes | `crates/nvmod-journal/tests/retention.rs::a_changed_policy_makes_the_automatic_pass_walk_at_once`, `crates/nvmod-journal/tests/retention.rs::the_automatic_pass_skips_the_walk_until_something_can_be_old_enough`, `crates/nvmod-journal/tests/retention.rs::the_automatic_pass_walks_again_once_a_kept_change_reaches_the_window`, `crates/nvmod-journal/tests/retention.rs::the_automatic_pass_walks_at_most_once_an_hour_while_old_changes_are_kept_by_number` |
+| A failure of the automatic pass does not fail the change | `safety.retention.failure_never_fails_change` | tested on all OSes | `crates/nvmod-journal/tests/retention.rs::a_failure_of_the_automatic_pass_does_not_fail_the_change`, `crates/nvmod-journal/tests/retention.rs::the_pass_reports_what_it_could_not_do` |
+| .nvmod/retention.json sets how many changes and days are kept | `safety.retention.policy_file` | tested on all OSes | `crates/nvmod-cli/tests/trash.rs::a_later_change_removes_what_is_outside_the_window_by_itself`, `crates/nvmod-journal/tests/retention.rs::retention_json_sets_the_numbers_and_a_missing_key_keeps_its_default`, `crates/nvmod-journal/tests/retention.rs::the_defaults_are_twenty_changes_and_fourteen_days` |
+| nvmod trash reports the size and what a pass would remove, and changes nothing | `safety.retention.report_dry_run` | tested on all OSes | `crates/nvmod-cli/tests/trash.rs::clean_with_dry_run_changes_nothing`, `crates/nvmod-cli/tests/trash.rs::trash_reports_the_size_and_what_a_pass_would_remove_and_changes_nothing`, `crates/nvmod-cli/tests/trash.rs::trash_says_in_words_how_long_a_change_is_kept`, `crates/nvmod-journal/tests/retention.rs::a_dry_run_reports_what_would_go_and_changes_nothing` |
+| nvmod trash clean runs the pass now | `safety.retention.clean` | tested on all OSes | `crates/nvmod-cli/tests/trash.rs::a_change_outside_the_window_is_gone_with_its_trash`, `crates/nvmod-cli/tests/trash.rs::a_command_line_that_trash_does_not_understand_exits_5`, `crates/nvmod-cli/tests/trash.rs::trash_on_a_folder_that_is_not_an_instance_is_refused` |
+| nvmod trash empty removes the whole trash and the changes that owned it | `safety.retention.empty` | tested on all OSes | `crates/nvmod-cli/tests/trash.rs::empty_removes_the_whole_trash_and_the_change_that_owned_it`, `crates/nvmod-journal/tests/retention.rs::emptying_removes_every_trash_folder_and_the_changes_up_to_the_last_one_with_files` |
+| The trash job reports the size, cleans and empties for a program that links nvmod | `safety.retention.api_job` | tested on all OSes | `crates/nvmod-api/tests/trash.rs::a_cancelled_trash_job_is_a_result_and_removes_nothing`, `crates/nvmod-api/tests/trash.rs::a_folder_that_is_not_an_instance_is_refused`, `crates/nvmod-api/tests/trash.rs::a_report_gives_the_size_of_the_trash_and_what_would_go_and_changes_nothing`, `crates/nvmod-api/tests/trash.rs::a_request_with_only_the_instance_is_a_report`, `crates/nvmod-api/tests/trash.rs::clean_removes_the_change_outside_the_window_with_its_trash`, `crates/nvmod-api/tests/trash.rs::empty_removes_the_trash_whatever_its_age` |
 
 ### Saves (`safety.saves`)
 
