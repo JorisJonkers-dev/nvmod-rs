@@ -68,3 +68,13 @@ status = "implemented"
 id = "tree_without_a_mod"
 title = "A tree without one Mod shows what the next provider gives"
 status = "implemented"
+
+[[item]]
+id = "build_never_writes_the_game"
+title = "A build never opens a file of the game folder or a Mod for writing, even when the target is a link of it"
+status = "implemented"
+
+[[item]]
+id = "overlapping_builds"
+title = "Two builds of one Profile at once, in one process or two, leave the game files whole and make one correct tree"
+status = "implemented"

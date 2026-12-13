@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Shared types of nvmod: how serious a finding is, what a finding looks like, the case-insensitive index of the
 //! files that mods provide, the Instance and Profile data model with its schema, and the plain form of a Windows
-//! path. No input or output happens here; the crates that read files fill these types.
+//! path. The only file work here is [`links`], the hard link with a safe copy fallback that every tree builder uses.
 
 pub mod cancel;
 mod finding;
 mod index;
+pub mod links;
 mod model;
 mod paths;
 

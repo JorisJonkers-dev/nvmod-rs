@@ -726,6 +726,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "winapi-util",
 ]
 
 [[package]]

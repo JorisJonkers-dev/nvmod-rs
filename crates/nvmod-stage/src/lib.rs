@@ -7,11 +7,13 @@
 
 pub mod glob;
 mod incremental;
+mod lock;
 mod plan;
 mod records;
 pub mod stamp;
 pub mod sweep;
 
+use nvmod_core::links::{self, Placed};
 use nvmod_core::{Finding, Severity};
 use nvmod_formats::plugins::parse_plugin_list;
 use nvmod_formats::text::read_limited;
@@ -326,6 +328,10 @@ pub fn stage_without(
             }
         }
     }
+    // One build at a time writes this `dest`, in this process or another.
+    let mut lock_name = dest.file_name().unwrap_or_default().to_os_string();
+    lock_name.push(".nvmod-lock");
+    let _lock = lock::hold(&dest.with_file_name(lock_name)).map_err(StageError::Failed)?;
     let plan = plan_without(instance, profile, without)?;
     let protect = sweep::protected_globs(instance, profile);
     let order = load_order(instance, profile)?;
@@ -445,12 +451,26 @@ pub fn stage(
             "the Instance has no profile `{profile}`"
         )));
     }
-    let plan = plan_of(instance, profile)?;
     let failed = |why: String| {
         StageError::Failed(format!(
             "{why}; rolled back, the old Staging tree is untouched"
         ))
     };
+    // One build at a time per profile, in this process or another: two builds must never write one partial tree.
+    // A build that had to wait finds the finished tree the other one made and uses it (below).
+    let before = fs::read(manifest_path(instance, profile)).ok();
+    let lock = lock::hold(&lock::staging_lock(instance, profile)).map_err(StageError::Failed)?;
+    let options =
+        if lock.waited && options.full && fs::read(manifest_path(instance, profile)).ok() != before
+        {
+            Options {
+                full: false,
+                ..options
+            }
+        } else {
+            options
+        };
+    let plan = plan_of(instance, profile)?;
     // A run that was killed half way left a journal: put the tree back first.
     incremental::recover(instance, profile).map_err(|why| {
         StageError::Failed(format!(
@@ -537,7 +557,7 @@ fn build_full(
     order: &[Slot],
 ) -> Result<std::collections::BTreeSet<String>, StageError> {
     let final_dir = instance.staging_dir(profile);
-    let partial = final_dir.with_extension("partial");
+    let partial = lock::appended(&final_dir, ".partial");
     let _ = fs::remove_dir_all(&partial);
     let cleanup = |why: String| {
         let _ = fs::remove_dir_all(&partial);
@@ -581,8 +601,10 @@ fn build(
             fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
         }
         let protected = protect.iter().any(|g| glob::selects(g, key));
-        if options.copy_only || protected || fs::hard_link(path, &target).is_err() {
-            fs::copy(path, &target).map_err(|e| format!("{}: {e}", path.display()))?;
+        // Never a copy onto a target that may be a link of the source (see `nvmod_core::links`).
+        let placed = links::link_or_copy(path, &target, options.copy_only || protected)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        if placed == Placed::Copied {
             copied.insert(key.clone());
         }
     }

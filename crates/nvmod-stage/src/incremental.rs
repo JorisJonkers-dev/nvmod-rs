@@ -14,6 +14,7 @@
 
 use crate::plan::Plan;
 use crate::{Manifest, NvmodInstance, Slot, stamp};
+use nvmod_core::links::{self, Placed};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -217,11 +218,10 @@ fn link_or_copy(from: &Path, to: &Path, copy_only: bool, protected: bool) -> Res
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent).map_err(|e| io(parent, &e))?;
     }
-    if !copy_only && !protected && fs::hard_link(from, to).is_ok() {
-        return Ok(true);
-    }
-    fs::copy(from, to).map_err(|e| io(from, &e))?;
-    Ok(false)
+    // Never a copy onto a target that may be a link of the source (see `nvmod_core::links`).
+    links::link_or_copy(from, to, copy_only || protected)
+        .map(|placed| placed == Placed::Linked)
+        .map_err(|e| io(from, &e))
 }
 
 /// Bring the tree of `profile` to `plan`. On a failure the tree is put back as it was (unless the process was
