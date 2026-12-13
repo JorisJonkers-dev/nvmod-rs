@@ -58,6 +58,7 @@ fn writes(args: &[String]) -> bool {
         }
         Some("exec") => matches!(word(1), Some("add" | "edit" | "remove" | "import")),
         Some("tools") => word(1) == Some("trust"),
+        Some("trash") => matches!(word(1), Some("clean" | "empty")) && !has("--dry-run"),
         _ => false,
     }
 }

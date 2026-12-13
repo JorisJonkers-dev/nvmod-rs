@@ -961,6 +961,7 @@ dependencies = [
  "nvmod-testkit",
  "serde",
  "serde_json",
+ "tracing",
 ]
 
 [[package]]

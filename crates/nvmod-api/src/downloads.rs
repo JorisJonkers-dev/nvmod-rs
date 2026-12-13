@@ -118,7 +118,7 @@ pub enum Action {
     Hide,
     /// Show it again.
     Unhide,
-    /// Move the archive and its `.meta` to `.nvmod/trash/downloads/`; nothing is deleted.
+    /// Move the archive and its `.meta` to `.nvmod/trash/downloads/`, where the retention removes them later.
     Forget,
 }
 
@@ -395,7 +395,8 @@ pub fn install(
 
 /// Hide, unhide or forget an archive of the library. Hiding and showing edit only the `removed` line of the
 /// `.meta` (a missing `.meta` is made for a hide). Forgetting moves the archive and its `.meta` to
-/// `.nvmod/trash/downloads/<id>/`; nothing is deleted.
+/// `.nvmod/trash/downloads/<id>/`, where they stay for the days the retention keeps (14 unless
+/// `.nvmod/retention.json` says otherwise) and are then removed.
 ///
 /// # Errors
 /// [`ErrorKind::Refused`] when the folder is not an Instance, the name is not a file name or the archive is not
@@ -442,6 +443,8 @@ pub fn change(
         Action::Forget => {
             let root = ctx.instance.root.join(TRASH);
             nvmod_downloads::trash(&ctx.dir, name, &root).map(|folder| {
+                // A forgotten download has no journal entry: the retention pass is what removes it later.
+                nvmod_journal::retention::after_change(&ctx.instance);
                 let id = folder
                     .file_name()
                     .map_or_default(|n| n.to_string_lossy().into_owned());

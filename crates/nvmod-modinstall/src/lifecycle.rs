@@ -4,7 +4,8 @@
 //!
 //! Every change is journaled (kind `lifecycle`, undone by `nvmod rollback`): the four profile files are saved and
 //! each file operation is recorded before it is done. A removed Mod folder is moved to
-//! `.nvmod/trash/<journal id>/`, so a rollback restores it byte for byte. Only `modlist.txt`, `plugins.txt`,
+//! `.nvmod/trash/<journal id>/`, so a rollback restores it byte for byte for as long as the journal entry is kept
+//! (`nvmod_journal::retention`). Only `modlist.txt`, `plugins.txt`,
 //! `loadorder.txt` and the named folder's files change; every other line of the lists, the comments and the CRLF
 //! line ends are kept. The profile is staged again when it had a Staging tree and the change touches what the
 //! Staging tree shows. A dry run computes the same plan and writes nothing.

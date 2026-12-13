@@ -129,8 +129,9 @@ fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
     })
 }
 
-/// Move `<dir>/<file>` and its `.meta` into a new folder under `trash_root`; nothing is deleted. Returns the new
-/// folder (`<trash_root>/<millis>-<pid>`).
+/// Move `<dir>/<file>` and its `.meta` into a new folder under `trash_root`; nothing is deleted here (the
+/// retention of the Instance removes the folder later, by the milliseconds in its name). Returns the new folder
+/// (`<trash_root>/<millis>-<pid>`).
 ///
 /// # Errors
 /// [`Error::Refused`] for a bad name or an archive that is not there; [`Error::Failed`] when a move failed (what

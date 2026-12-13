@@ -768,6 +768,7 @@ dependencies = [
  "nvmod-stage",
  "serde",
  "serde_json",
+ "tracing",
 ]
 
 [[package]]

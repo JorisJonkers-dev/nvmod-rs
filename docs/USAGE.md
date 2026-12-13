@@ -40,8 +40,18 @@ nvmod sort --instance ~/fnv --fetch-masterlist                     # print the L
 nvmod conflicts --instance ~/fnv
 nvmod doctor --instance ~/fnv
 nvmod rollback --instance ~/fnv                                    # undo the last change
+nvmod trash --instance ~/fnv                                       # the size of the trash and what is due to go
 nvmod --help                                                       # every command
 ```
+
+What a change removes or replaces (a removed Mod, a deleted Profile with its Staging tree, a replaced folder, a
+forgotten download, files of Overwrite) is not deleted at once: it moves to `.nvmod/trash` in the Instance, so
+`nvmod rollback` can bring it back. It is kept for a limited time. Of each profile the newest 20 changes and every
+change of the last 14 days can be rolled back; an older change is removed for good, with its files in the trash, the
+next time a change completes. A deleted profile and a forgotten download go after 14 days. `nvmod trash` shows the size of the trash and
+what is due, `nvmod trash clean` removes that now, and `nvmod trash empty` removes the whole trash (the changes that
+put files there can then no longer be rolled back). To keep more or less, put
+`{"keep_entries": 20, "keep_days": 14}` with other numbers in `.nvmod/retention.json`.
 
 Other commands handle profiles, plugins, downloads, saves, backups and Overwrite. Every command prints JSON with
 `--json`, so scripts never depend on a window. Programs link the `nvmod-api` crate: typed jobs with progress and
