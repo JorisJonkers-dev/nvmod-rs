@@ -178,11 +178,10 @@ fn mirror(
         if kind.is_dir() {
             mirror(&src, &dst, copy_only, counts)?;
         } else if kind.is_file() {
-            if !copy_only && fs::hard_link(&src, &dst).is_ok() {
-                counts.0 += 1;
-            } else {
-                fs::copy(&src, &dst)?;
-                counts.1 += 1;
+            // Never a copy onto a target that may be a link of the source (see `nvmod_core::links`).
+            match nvmod_core::links::link_or_copy(&src, &dst, copy_only)? {
+                nvmod_core::links::Placed::Linked => counts.0 += 1,
+                nvmod_core::links::Placed::Copied => counts.1 += 1,
             }
         }
         // Symbolic links and special files are not followed: they could lead outside the Mod.

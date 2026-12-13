@@ -1199,9 +1199,9 @@ pub(crate) fn copy_tree(from: &Path, to: &Path, hardlink: bool) -> Result<(), St
             copy_tree(&source, &dest, hardlink)?;
         } else if kind.is_file() {
             nvmod_core::cancel::step_point("copy")?;
-            if !(hardlink && fs::hard_link(&source, &dest).is_ok()) {
-                fs::copy(&source, &dest).map_err(|e| io(&source, e))?;
-            }
+            // Never a copy onto a target that may be a link of the source (see `nvmod_core::links`).
+            nvmod_core::links::link_or_copy(&source, &dest, !hardlink)
+                .map_err(|e| io(&source, e))?;
         } else {
             return Err(format!(
                 "{} is a link or a special file; a Mod folder holds neither",
