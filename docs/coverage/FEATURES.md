@@ -4,7 +4,7 @@ Generated on main by tally from `catalogue/` (docs/TESTING.md, "Feature catalogu
 
 | | Built | Has a test | Tested on some OSes | Tested on all OSes | Not built yet | Needs the game to test | Not needed |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Total** | 317/317 | 316 | 316 | 283 | 0 | 1 | 4 |
+| **Total** | 319/319 | 318 | 318 | 285 | 0 | 1 | 4 |
 | **Library and command line** | 21/21 | 21 | 21 | 19 | 0 | 0 | 1 |
 | The nvmod command (`api.cli`) | 11/11 | 11 | 11 | 9 | 0 | 0 | 1 |
 | The nvmod-api jobs (`api.jobs`) | 10/10 | 10 | 10 | 10 | 0 | 0 | 0 |
@@ -40,10 +40,10 @@ Generated on main by tally from `catalogue/` (docs/TESTING.md, "Feature catalogu
 | Retention of the trash and the journal (`safety.retention`) | 16/16 | 16 | 16 | 16 | 0 | 0 | 0 |
 | Saves (`safety.saves`) | 7/7 | 7 | 7 | 7 | 0 | 0 | 0 |
 | Undo and interruption (`safety.undo`) | 5/5 | 5 | 5 | 2 | 0 | 0 | 0 |
-| **Staging tree and conflicts** | 30/30 | 30 | 30 | 29 | 0 | 0 | 0 |
+| **Staging tree and conflicts** | 32/32 | 32 | 32 | 31 | 0 | 0 | 0 |
 | Conflicts (`staging.conflicts`) | 10/10 | 10 | 10 | 10 | 0 | 0 | 0 |
 | Sweeping what a program wrote (`staging.sweep`) | 7/7 | 7 | 7 | 7 | 0 | 0 | 0 |
-| The Staging tree (`staging.tree`) | 13/13 | 13 | 13 | 12 | 0 | 0 | 0 |
+| The Staging tree (`staging.tree`) | 15/15 | 15 | 15 | 14 | 0 | 0 | 0 |
 | **External tools and contracts** | 26/26 | 26 | 26 | 12 | 0 | 0 | 0 |
 | Contracts with the other Components (`tools.contracts`) | 10/10 | 10 | 10 | 9 | 0 | 0 | 0 |
 | Pinned tools (`tools.pins`) | 11/11 | 11 | 11 | 2 | 0 | 0 | 0 |
@@ -493,6 +493,8 @@ Generated on main by tally from `catalogue/` (docs/TESTING.md, "Feature catalogu
 | Overwrite sits above every Mod | `staging.tree.overwrite_on_top` | tested on all OSes | `crates/nvmod-api/tests/tree.rs::an_overwrite_folder_sits_above_every_mod` |
 | Paths are looked up ignoring case and slash style | `staging.tree.case_insensitive_index` | tested on all OSes | `crates/nvmod-core/src/index.rs::lookup_ignores_case_and_slash_style` |
 | A tree without one Mod shows what the next provider gives | `staging.tree.tree_without_a_mod` | tested on all OSes | `crates/nvmod-stage/tests/stage_without.rs::a_tree_without_a_mod_has_the_next_providers_files_and_not_its_plugin` |
+| A build never opens a file of the game folder or a Mod for writing, even when the target is a link of it | `staging.tree.build_never_writes_the_game` | tested on all OSes | `crates/nvmod-stage/tests/overlapping_builds.rs::staging_when_the_target_is_already_a_link_of_a_game_file_keeps_the_file` |
+| Two builds of one Profile at once, in one process or two, leave the game files whole and make one correct tree | `staging.tree.overlapping_builds` | tested on all OSes | `crates/nvmod-stage/tests/overlapping_builds.rs::a_build_that_waited_uses_the_tree_the_other_one_finished`, `crates/nvmod-stage/tests/overlapping_builds.rs::builds_at_once_in_processes_leave_the_game_folder_whole`, `crates/nvmod-stage/tests/overlapping_builds.rs::builds_at_once_in_threads_leave_the_game_folder_whole` |
 
 ### Contracts with the other Components (`tools.contracts`)
 

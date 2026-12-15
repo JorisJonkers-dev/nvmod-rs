@@ -4,12 +4,12 @@
   "repo": "nvmod-rs",
   "results": true,
   "totals": {
-    "total": 317,
+    "total": 319,
     "missing": 0,
-    "implemented": 317,
-    "tagged": 316,
-    "passing": 316,
-    "covered": 283,
+    "implemented": 319,
+    "tagged": 318,
+    "passing": 318,
+    "covered": 285,
     "gated": 1,
     "not_applicable": 2,
     "deferred": 2
@@ -17,12 +17,12 @@
   "headline": {
     "title": "All areas",
     "counts": {
-      "total": 317,
+      "total": 319,
       "missing": 0,
-      "implemented": 317,
-      "tagged": 316,
-      "passing": 316,
-      "covered": 283,
+      "implemented": 319,
+      "tagged": 318,
+      "passing": 318,
+      "covered": 285,
       "gated": 1,
       "not_applicable": 2,
       "deferred": 2
@@ -4409,12 +4409,12 @@
       "id": "staging",
       "title": "Staging tree and conflicts",
       "counts": {
-        "total": 30,
+        "total": 32,
         "missing": 0,
-        "implemented": 30,
-        "tagged": 30,
-        "passing": 30,
-        "covered": 29,
+        "implemented": 32,
+        "tagged": 32,
+        "passing": 32,
+        "covered": 31,
         "gated": 0,
         "not_applicable": 0,
         "deferred": 0
@@ -4699,12 +4699,12 @@
           "title": "The Staging tree",
           "origin": "ours",
           "counts": {
-            "total": 13,
+            "total": 15,
             "missing": 0,
-            "implemented": 13,
-            "tagged": 13,
-            "passing": 13,
-            "covered": 12,
+            "implemented": 15,
+            "tagged": 15,
+            "passing": 15,
+            "covered": 14,
             "gated": 0,
             "not_applicable": 0,
             "deferred": 0
@@ -4887,6 +4887,36 @@
               "state": "covered",
               "tests": [
                 "crates/nvmod-stage/tests/stage_without.rs::a_tree_without_a_mod_has_the_next_providers_files_and_not_its_plugin"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "staging.tree.build_never_writes_the_game",
+              "title": "A build never opens a file of the game folder or a Mod for writing, even when the target is a link of it",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-stage/tests/overlapping_builds.rs::staging_when_the_target_is_already_a_link_of_a_game_file_keeps_the_file"
+              ],
+              "platforms": {
+                "linux": true,
+                "macos": true,
+                "windows": true
+              }
+            },
+            {
+              "id": "staging.tree.overlapping_builds",
+              "title": "Two builds of one Profile at once, in one process or two, leave the game files whole and make one correct tree",
+              "origin": "ours",
+              "state": "covered",
+              "tests": [
+                "crates/nvmod-stage/tests/overlapping_builds.rs::a_build_that_waited_uses_the_tree_the_other_one_finished",
+                "crates/nvmod-stage/tests/overlapping_builds.rs::builds_at_once_in_processes_leave_the_game_folder_whole",
+                "crates/nvmod-stage/tests/overlapping_builds.rs::builds_at_once_in_threads_leave_the_game_folder_whole"
               ],
               "platforms": {
                 "linux": true,
