@@ -23,14 +23,14 @@ ruzstd = "0.9.1"
 schemars = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-sevenz-rust2 = { version = "0.27.0", default-features = false, features = ["bzip2", "ppmd", "deflate"] }
+sevenz-rust2 = { version = "0.28.0", default-features = false, features = ["bzip2", "ppmd", "deflate"] }
 tar = { version = "0.4.46", default-features = false }
 zip = { version = "9.4.1", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 nvmod-testkit = { workspace = true }
 proptest = { workspace = true }
-sevenz-rust2 = { version = "0.27.0", default-features = false, features = ["compress"] }
+sevenz-rust2 = { version = "0.28.0", default-features = false, features = ["compress"] }
 
 [lints]
 workspace = true
