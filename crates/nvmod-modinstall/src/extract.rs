@@ -861,7 +861,7 @@ fn rar_options(limits: &Limits, max_entries: u64) -> rars::ArchiveReadOptions<'s
                 .saturating_mul(RAR_HEADER_BYTES_PER_ENTRY),
         )
         .with_max_reader_workspace_bytes(RAR_MEMORY_LIMIT)
-        .with_rar50_dictionary_size_limit(RAR_MEMORY_LIMIT)
+        .with_max_rar50_dictionary_bytes(RAR_MEMORY_LIMIT)
         .with_max_member_output_bytes(limits.max_entry_bytes)
         .with_max_total_output_bytes(limits.max_bytes)
         .with_rar3_vm_programs(false)
