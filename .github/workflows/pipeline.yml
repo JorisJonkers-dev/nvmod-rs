@@ -109,7 +109,7 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # Only cargo-nextest from mise.toml; the toolchain comes from rust-toolchain.toml.
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           install_args: aqua:nextest-rs/nextest/cargo-nextest
           cache: true
@@ -173,7 +173,7 @@ jobs:
             echo "code=false" >>"$GITHUB_OUTPUT"; echo "only documentation changed: the Rust steps are skipped"
           fi
 
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           cache: true
 
