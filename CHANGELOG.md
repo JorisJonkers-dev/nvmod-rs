@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.23.0](https://github.com/JorisJonkers-dev/nvmod-rs/compare/v0.22.1...v0.23.0) (2026-12-31)
+
+
+### Features
+
+* **journal:** remove old journal entries and their trash after a limited time ([#339](https://github.com/JorisJonkers-dev/nvmod-rs/issues/339)) ([9ac5ba1](https://github.com/JorisJonkers-dev/nvmod-rs/commit/9ac5ba1a8be63697347c48c75f13405f71d9769d))
+* **modinstall:** read RAR4 and RAR5 archives in process ([#331](https://github.com/JorisJonkers-dev/nvmod-rs/issues/331)) ([ccd7ea4](https://github.com/JorisJonkers-dev/nvmod-rs/commit/ccd7ea4f6c430f84d5d455b0db2725b70dcb0722))
+
+
+### Bug Fixes
+
+* **data:** Goodies is Nexus mod 91038, not 91028 ([#328](https://github.com/JorisJonkers-dev/nvmod-rs/issues/328)) ([4216f1b](https://github.com/JorisJonkers-dev/nvmod-rs/commit/4216f1b646f89d7b6bf1cf126c44b44fd8f0a69f))
+* **deps:** take loot-rs v0.11.2 ([#333](https://github.com/JorisJonkers-dev/nvmod-rs/issues/333)) ([a86d6b6](https://github.com/JorisJonkers-dev/nvmod-rs/commit/a86d6b6de75b720fe87804266b18e8ffd1ecc46b))
+* **deps:** update minor and patch dependencies ([#344](https://github.com/JorisJonkers-dev/nvmod-rs/issues/344)) ([cec676c](https://github.com/JorisJonkers-dev/nvmod-rs/commit/cec676cd992417b45ff076ebc4f88f02d8161360))
+* **deps:** update minor and patch dependencies ([#353](https://github.com/JorisJonkers-dev/nvmod-rs/issues/353)) ([a05e87e](https://github.com/JorisJonkers-dev/nvmod-rs/commit/a05e87e88d2a4bc6b8ff9354e7daced582064275))
+* **deps:** update minor and patch dependencies, with serde_json 1.0.157 ([#321](https://github.com/JorisJonkers-dev/nvmod-rs/issues/321)) ([65acee6](https://github.com/JorisJonkers-dev/nvmod-rs/commit/65acee60b472fe61b82f728c26ad80cef76a3b40))
+* **deps:** update serde_json to 1.0.157 for RUSTSEC-2026-0649, -0650 and -0659 ([#322](https://github.com/JorisJonkers-dev/nvmod-rs/issues/322)) ([fee2d8b](https://github.com/JorisJonkers-dev/nvmod-rs/commit/fee2d8b9c7bb9fea146991c1c9f9ac85aae493ef))
+* **modinstall:** a FOMOD flag nothing set reads as empty, so value="" conditions match ([#332](https://github.com/JorisJonkers-dev/nvmod-rs/issues/332)) ([e6bb4c7](https://github.com/JorisJonkers-dev/nvmod-rs/commit/e6bb4c78cf1ed15f62cc07ef2530c97fe39cd504))
+* **sort:** on nv-rs, a script extender the engine builds in is provided by the engine ([#330](https://github.com/JorisJonkers-dev/nvmod-rs/issues/330)) ([133215a](https://github.com/JorisJonkers-dev/nvmod-rs/commit/133215ac281e7a0b2cc7e8258757feb15eff30e9))
+* **stage:** never copy onto a target that links to its source, and build one Profile's tree at a time ([#342](https://github.com/JorisJonkers-dev/nvmod-rs/issues/342)) ([141f52e](https://github.com/JorisJonkers-dev/nvmod-rs/commit/141f52e5ab966e10cbb69be7448505de7f4777b0))
+
 ## [0.22.1](https://github.com/JorisJonkers-dev/nvmod-rs/compare/v0.22.0...v0.22.1) (2026-12-01)
 
 
